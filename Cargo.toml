@@ -17,8 +17,14 @@ ccm-git = { path = "crates/ccm-git" }
 ccm-digest = { path = "crates/ccm-digest" }
 ccm-ai = { path = "crates/ccm-ai" }
 ccm-embed = { path = "crates/ccm-embed" }
+ccm-candle = { path = "crates/ccm-candle" }
 # Optional native object decoding cut the Linux 6.12 comparison from 16-18 s to 11 s.
 gix = { version = "=0.91.0", default-features = false, features = ["revision", "sha1", "sha256"] }
+# CPU tensor kernels and neural network operations for the optional text encoder.
+candle-core = "=0.11.1"
+candle-nn = "=0.11.1"
+# Reproduce the checkpoint's normalization, vocabulary, tokenizer and special tokens.
+tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
 ccm-core = { path = "crates/ccm-core" }
 ccm-scan = { path = "crates/ccm-scan" }
 ccm-project = { path = "crates/ccm-project" }

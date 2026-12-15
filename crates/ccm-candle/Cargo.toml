@@ -1,0 +1,20 @@
+[package]
+name = "ccm-candle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ccm-ai = { workspace = true, optional = true }
+ccm-embed = { workspace = true, optional = true }
+candle-core = { workspace = true, optional = true }
+candle-nn = { workspace = true, optional = true }
+tokenizers = { workspace = true, optional = true }
+
+[features]
+runtime = ["dep:ccm-ai", "dep:ccm-embed", "dep:candle-core", "dep:candle-nn", "dep:tokenizers"]
