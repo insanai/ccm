@@ -1,10 +1,12 @@
 Learning from real development work
 ====================================
 
-An estimate becomes more useful when it can learn from the work it is intended to describe.
-The first economic profile is deliberately replaceable.
-Replacing it responsibly needs a ledger that connects accepted changes, resource consumption, evidence, and the task context.
-A new coefficient without that connection only changes the appearance of precision.
+How close would our estimate have come to the actual cost of last month's changes?
+We can use older changes to choose the rates, then compare predictions for last month with what we spent.
+Keeping those recent changes out of the fitting step gives us a fairer test.
+
+For each change we need a record of the task, the work we paid for and the evidence we used to accept it.
+A record that omits failed attempts can make future work look cheaper than it is.
 
 We begin by choosing the unit of observation.
 A trajectory can contain several failed implementations, tool interactions, tests, and human interventions before one change is accepted.

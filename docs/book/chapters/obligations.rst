@@ -1,15 +1,19 @@
 When checks become necessary
 =============================
 
-The affected closure describes propagation.
-Acceptance work needs another declaration: which conditions make a check necessary?
-The same affected set can require different checks under different task policies.
-A library update, a security repair, and a behavior-preserving cleanup need not share one acceptance contract.
+A price change alone requires the checkout compatibility check.
+A stock change alone requires it too.
+Our combined checkout test is more expensive, so the example policy requires it only when both change.
 
-Each check q has a nonnegative weight and a collection of trigger terms.
-A term is a set of artifacts that must all be affected.
-Several terms provide alternatives.
-This is a positive disjunctive normal form: an OR of ANDs, without negated affectedness tests.
+The model expresses this difference with two separators.
+
+* ``pricing.rs;inventory.rs`` means either file is affected, or both.
+* ``pricing.rs,inventory.rs`` means both files are affected.
+
+Each check :math:`q` has a nonnegative weight and a collection of conditions called *trigger terms*.
+All parts in a term must be affected.
+Any one complete term makes the check necessary.
+In logic this is an OR of ANDs, called positive disjunctive normal form.
 
 Let the trigger family of q be T(q).
 The check is active when at least one term is contained in the affected closure.
@@ -19,10 +23,9 @@ The check is active when at least one term is contained in the affected closure.
    q\in O(S)\quad\Longleftrightarrow\quad
    \exists t\in T(q):t\subseteq D(S).
 
-An empty term is always contained in the closure.
-It therefore represents standing work.
-A check with no trigger terms would have no way to activate, which is different from a check with one empty term.
-The input parser's dash notation supplies the latter.
+A term with no parts is always satisfied.
+We write it as a dash in the model to mark a check we always require.
+A check with no terms at all would never become active.
 
 Why positive activation matters
 --------------------------------

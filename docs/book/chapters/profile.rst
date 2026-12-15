@@ -1,14 +1,13 @@
 What the 2026 research profile contains
 =======================================
 
-The first profile is a reproducible starting point for research and development.
-It uses development evidence published in 2026 and provider prices frozen on 2026-10-23.
-It does not use foundation-model training expenditure or the historical COCOMO labor equation.
-The purpose is to approximate development with an AI agent under visible assumptions.
+Suppose we know what a team spent to merge 50 lines of code.
+We can divide by 50 to estimate spending per line.
+We still do not know how many tokens the team used.
+Different mixes of input and output tokens can cost the same amount.
 
-The important distinction is between an observed spending example and a measured token workload.
-The public evidence we used supplies the former more directly than the latter.
-We therefore preserve the conversion as an inference.
+The 2026 profile starts with published spending examples and provider prices as of 2026-10-23.
+We explain the assumptions used to estimate token counts below.
 
 Spending anchors
 -----------------

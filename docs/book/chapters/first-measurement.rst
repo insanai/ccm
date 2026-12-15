@@ -1,26 +1,26 @@
 A first measurement
 ====================
 
-The first useful run should answer a familiar question: what is in this source tree?
-We should not need to learn a theory before reading that answer.
-CCM therefore begins with Language, Files, Lines, Blank, Comments, and Code.
-The table uses ordinary names and grouped numbers.
-Color reinforces those names when stdout is a color terminal.
-
-We build the release executable before comparing speed with another tool.
-A Cargo development build serves debugging and iteration; its runtime is not the release-performance claim.
-For a local installation we can let Cargo place the optimized executable on the path.
+What is in this source tree?
+With CCM installed, we can count the files in the current directory and its subdirectories.
 
 .. code-block:: sh
 
-   cargo build --release
-   cargo install --path cmd/ccm --offline
+   ccm .
+
+For a small example we can check by hand, we run the following command from the root of the CCM repository.
+
+.. code-block:: sh
+
    ccm examples/book/after
 
-The fixture contains four Rust files.
-Each has three physical code lines, so the inventory has twelve program lines.
-The program does not execute those files.
-It reads their bytes, applies the selected lexical policy, and assembles a report.
+The directory contains four Rust files.
+Each has three lines of code.
+We should see four files and twelve lines of code in the Rust row.
+CCM reads these files without running them.
+
+If we build CCM from source, we can install an optimized executable with ``cargo install --locked --path cmd/ccm``.
+We use an optimized build for timing comparisons because a debug build can take much longer.
 
 .. figure:: ../../shared/_static/cli-overview.png
    :alt: Actual CCM terminal output for the four-file worked example, with purple and pink code figures and a compact development estimate.

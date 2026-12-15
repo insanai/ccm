@@ -3,12 +3,13 @@ CCM: Code, Change, and Confidence
 
 .. only:: html
 
-   A book about the things we can count, the changes we must understand, and the evidence we need before accepting them.
+   A shop changes its prices and stock levels.
+   Which tests should we repeat, which reviews can we reuse, and how much work remains?
 
-   We begin with a source tree and end with a defensible explanation of a change.
-   The running checkout example keeps the algorithms, mathematical claims, and economic assumptions attached to an executable result.
-   We can follow the story from the beginning or use the contents to return to a particular argument.
-
+   * To count a project, start with :doc:`chapters/first-measurement`.
+   * To find tests for a Git change, follow the example in :doc:`chapters/changes`.
+   * To see how a team can record its testing rules, open :doc:`chapters/worked-model`.
+   * For commands and file formats, see :doc:`chapters/reference`.
 
 .. toctree::
    :maxdepth: 2

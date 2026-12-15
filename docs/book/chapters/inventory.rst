@@ -1,12 +1,11 @@
 Reading the source tree
 ========================
 
-A source inventory is an observation under a selection policy.
-We can change the policy and obtain another valid inventory of the same checkout.
-The important question is whether the report makes that policy recoverable.
+Suppose an update adds 3,000 lines to a dependency lockfile and changes one line of Rust.
+Did we write 3,001 lines of program code?
+The lockfile records dependency versions.
+We want to see how much space it takes without counting it as new implementation work.
 
-Consider a dependency lockfile.
-It can contain many thousands of lines and still describe data rather than implementation work.
 CCM gives Cargo and JSON lockfiles their own rows.
 It counts their physical content by default, but those rows do not inflate Rust or JSON source groups and do not become program lines in the AI implementation workload.
 A comparison with a tool that excludes lockfiles must first align the selected files.
@@ -40,8 +39,8 @@ The machine-readable language list exposes that policy identity.
 Exact native filenames and TypeScript declaration suffixes have priority.
 Catalog filenames, compound suffixes, native extensions, and catalog extension aliases follow the documented selection order.
 Extension matching is case-insensitive; exact filename matching retains case.
-Where several languages share an extension, the default is deterministic rather than omniscient.
-An explicit override is more honest than silently claiming to recognize every dialect from its contents.
+If several languages use the same extension, CCM picks one according to a fixed rule.
+When that choice is wrong for our project, we can use ``--count-as`` to override it.
 
 The catalog's compatibility manifest records CLOC and scc names and SLOC extensions.
 Those checks establish name and path coverage.
@@ -66,9 +65,10 @@ We do not need another counter to settle such a question: the definition fixes t
 These details are part of the versioned policy, lexical-v5.
 
 Python docstrings are another useful example.
-A triple-quoted string that begins a line is documentation by convention: the language keeps it as the object's ``__doc__``, and no code reads it otherwise, so CCM counts its lines as comments.
-A triple-quoted string inside an expression, such as an argument or an assignment, stays code.
-We must record such conventions before comparing Code or Comments, while the physical line total remains a direct cross-check.
+CCM counts a triple-quoted string at the start of a Python line as documentation and classifies its text as comments.
+A triple-quoted string assigned to a variable or passed as an argument on the same line counts as code.
+This counting rule uses the position of the quotes.
+It cannot tell us whether Python will expose the string as ``__doc__``.
 
 Inventory as an audit trail
 ---------------------------

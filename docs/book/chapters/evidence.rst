@@ -1,13 +1,19 @@
 Evidence that can survive a change
 ===================================
 
-A previous result is useful only under assumptions that still hold.
-We represent those assumptions as the support of an evidence record.
-Support can name source parts, interfaces, environmental conditions, or other modeled artifacts.
-The author is responsible for choosing a support set that is adequate for the claim.
+Last week's pricing test passed for a price of 100.
+Can it tell us that the new price of 110 is correct?
+We need a fresh test because the result depended on the old pricing code.
 
-Let sigma(c) be the support of evidence c.
-In the finite runtime, an admitted record survives the change when its support is disjoint from the affected closure.
+The payment review is different.
+In our example it depends only on the payment code, which the change leaves unaffected.
+We can reuse that review.
+
+We call the set of parts a result depends on its *support*.
+When we record a result, we must include every assumption it needs, including relevant interfaces and environmental conditions.
+
+We write :math:`\sigma(c)` for the support of a result :math:`c` and :math:`D(S)` for the parts affected by the change.
+We keep an admitted result only if those two sets have no parts in common.
 
 .. math::
 

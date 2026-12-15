@@ -1,25 +1,23 @@
-Contracts and a reading desk
-=============================
+Command and report reference
+============================
 
-The earlier chapters explain the design in sequence.
-This chapter gathers the contracts we most often need while using or extending the program.
-The executable's ``--help`` remains the authority for the complete current option list.
-The source records retain the rationale and unresolved questions behind an interface.
+Use ``ccm --help`` for the current options and ``ccm diff --help`` for Git comparisons.
+The table below identifies the reports and file formats we can use in scripts.
 
-The supported surfaces
------------------------
+Reports and file formats
+-------------------------
 
 .. list-table:: Runtime interfaces
    :header-rows: 1
    :widths: 31 69
 
-   * - Surface
-     - Contract in this edition
+   * - Use
+     - Available formats and options
    * - Human reports
      - Terminal, plain, verbose detail, and technical detail; standalone HTML as a summary, or detailed with ``--technical``.
-   * - Review insight
-     - ``--quality`` adds exact clones, lexical risk signals and the fused attention ranking: quality-v1 and evidence-v1 members.
-   * - Agent and table reports
+   * - Review priorities
+     - ``--quality`` identifies duplicated code and suspicious patterns and ranks files for review (``quality-v1`` and ``evidence-v1``).
+   * - Data export
      - ccm.report.v3 JSON, file CSV, and record-oriented NDJSON.
    * - Language registry
      - ccm.languages.v2 JSON with native-lexical-v5 and declarative-v1 policy tiers.
@@ -28,7 +26,7 @@ The supported surfaces
    * - Cost profile
      - Bounded UTF-8 flat key=value entries, applied in argument order.
    * - Git comparison
-     - git-analysis-v1 JSON, terminal and HTML reports in the standard build, with evolution-v1 history of churn and rework; local retrieval with the ``semantic`` feature.
+     - Terminal, HTML and ``git-analysis-v1`` JSON. Use ``--evolution`` for change history (``evolution-v1``) and ``--semantic`` to find related files locally.
    * - Development assets
      - Rust SVG generator, custom Typst cover, Guidedog publication, and actual-report screenshots.
 

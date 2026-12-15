@@ -1,10 +1,9 @@
 Selecting work without losing control
 =====================================
 
-Before a byte can be classified, the project adapter must decide whether to read it.
-This stage often determines both the meaning and the runtime of a report.
-A very fast lexer does not help if every ignored path triggers unnecessary work.
-A complete-looking table is not useful if the selection rules cannot be explained.
+Suppose a build copies our source files into an output directory.
+If we count both directories, the same code can appear twice in the total.
+Before comparing two reports, we need to know where each scan started and which paths it skipped.
 
 CCM begins with explicit roots and a bounded walk.
 It normalizes retained file names relative to each root and avoids duplicate paths across overlapping roots.

@@ -1,10 +1,9 @@
 A report, a book, and a visual identity
 ========================================
 
-A measurement is only useful after someone can read it.
-CCM's interface therefore treats presentation as an explanation of the bundle rather than a second analysis engine.
-The same inventory, finite model, and economic inputs can produce a short terminal view, an expert view, a standalone report, or a machine record.
-Their different levels of detail should not produce different quantities.
+We can check the line count in the terminal, send the HTML report to a reviewer and save JSON for a later comparison.
+All three formats read the same results.
+The summary may omit individual files, but its total must agree with the detailed report.
 
 The terminal report leads with the number most readers want, program lines, and then lists the languages grouped by purpose, each group with a subtotal.
 Its labels and fill patterns carry the meaning in monochrome; one accent color, bold, and dim text only reinforce the hierarchy, and yellow or red appear only for warnings and failures.

@@ -1,15 +1,14 @@
 Experiments we can reproduce
 ==============================
 
-A performance claim begins with a workload, an executable, and a measurement procedure.
-The name of a competitor is not enough.
-If one tool reads lockfiles and the other excludes them, their runtimes describe different work even when their tables look similar.
-We align input before interpreting the timing.
+If one tool reads lockfiles and another skips them, which one is faster?
+We need to give both tools the same files before the timings can answer that question.
 
-We measure on three large source releases: Linux 6.12, FreeBSD 15.1, and Chromium 156.
-For each tree, ``cargo xtask corpus`` keeps the files that CCM, scc, and cloc all select and copies them into a fresh directory with an empty .git boundary, so no enclosing ignore policy applies.
-A manifest records relative paths, byte counts, and SHA-256 hashes.
-The copies and manifests stay on the measuring machine; we do not commit other projects' source.
+We use Linux 6.12, FreeBSD 15.1 and Chromium 156.
+For each source tree, ``cargo xtask corpus`` copies only the files that CCM, scc and cloc all select.
+An empty ``.git`` directory keeps ignore rules from parent directories out of the comparison.
+A manifest records each relative path, byte count and SHA-256 hash.
+We keep these copies and manifests on the machine that runs the benchmark.
 
 The comparison uses the binary built from the CCM 1.0.0-beta.1 tag, scc 4.1.0, and cloc 2.04.
 Each tool writes its terminal report into a null sink, with cost models and scc's optional complexity calculation disabled.

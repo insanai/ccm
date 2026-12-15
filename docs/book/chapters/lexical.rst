@@ -1,9 +1,10 @@
 Counting languages and mixed documents
 ========================================
 
-A lexical counter needs enough structure to distinguish a comment marker from the same bytes inside a literal.
-It does not need to answer every question a compiler answers.
-The useful boundary is a documented policy whose results we can reproduce, including the cases it cannot safely classify.
+In Rust, ``//`` usually starts a comment.
+In ``let url = "https://example.org";`` the same two characters belong to the address.
+To count that line as code, CCM needs to know whether it is reading a string.
+The rules for recognizing strings and comments vary by language.
 
 The native source lexer keeps explicit states for normal text, nested block comments, quotes, and delimited literals.
 Language policy selects line-comment markers and enables specialized constructs.

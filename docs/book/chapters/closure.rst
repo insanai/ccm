@@ -1,15 +1,15 @@
 The mathematics of affected parts
 ==================================
 
-The finite calculus begins with a graph and a question.
-Which declared parts can be reached by invalidation from the parts we changed?
-We do not need a probabilistic model to answer that question once the graph is fixed.
-We do need to state what its edges mean.
+The price changed, but the checkout file did not.
+Why does checkout belong in the review?
+Our model says that checkout depends on the price.
+We start with the changed files and follow every dependency in the direction in which a change can have an effect.
 
-Let A be a finite set of artifacts and E a directed dependency relation.
-An edge from a to b means that changing a may invalidate an assumption used by b.
-It is a conservative propagation declaration, not a statement that b's source must be rewritten.
-Let S be the set of changed seeds.
+Let :math:`A` be the set of parts in the model and :math:`E` the set of directed edges.
+An edge from :math:`a` to :math:`b` means a change to :math:`a` may invalidate an assumption that :math:`b` relies on.
+We may need to check :math:`b` even if we never edit it.
+Let :math:`S` be the set of changed parts, also called seeds.
 
 We define the affected closure by reachability, including paths of length zero.
 Every seed therefore belongs to its own closure.

@@ -1,16 +1,23 @@
 A checkout change, calculated
 =============================
 
-We now have enough context to write the task model.
-The preferred format begins with ``ccm-model`` and version 2, separated by a literal tab.
-Records use tab-separated fields; comments begin with ``#``.
-Names must be declared before they are referenced.
-The checked-in file is ``examples/book/checkout.ccm``.
+We changed the price and the available stock.
+How do we tell CCM that either change can affect checkout?
 
-Four artifacts name the source parts: pricing, inventory, checkout, and payment, with their ``.rs`` suffixes.
-Two edges point from pricing and inventory to checkout.
-The declarations deliberately omit a dependency edge to payment.
-The payment boundary remains relevant through a standing check and surviving evidence rather than through reachability.
+Open ``examples/book/checkout.ccm``.
+It names four files as the parts of our project, called *artifacts*.
+The two edited files, ``pricing.rs`` and ``inventory.rs``, are the starting points, or *seeds*.
+Each has an ``edge`` pointing to ``checkout.rs``.
+Following those edges explains why we check checkout even though its file stayed the same.
+
+No edge leads to ``payment.rs``.
+Our policy still requires a payment review on every change.
+We call this a *standing check*.
+We will see when an earlier review can satisfy it.
+
+To write a model, we start with ``ccm-model``, a tab and the version number ``2``.
+We separate fields with tabs and declare names before using them.
+Lines starting with ``#`` are comments.
 
 .. list-table:: Required checks in the example
    :header-rows: 1
@@ -35,11 +42,9 @@ The payment boundary remains relevant through a standing check and surviving evi
      - 1
      - Always active.
 
-Trigger syntax keeps alternatives and conjunctions explicit.
-A comma joins members of one conjunction; a semicolon separates alternatives.
-A dash denotes the empty conjunction, which is true and therefore activates standing work.
-Weights are nonnegative policy units.
-They do not become hours until an economic assumption supplies a conversion.
+In the model file a comma means "and", a semicolon means "or" and a dash means "always".
+The units let us give the combined test three times the weight of the pricing check.
+To turn units into hours, we need to know how long one unit of work usually takes.
 
 Running the complete example
 -----------------------------
@@ -55,45 +60,44 @@ Running the complete example
 
    One change report connects file differences, affected parts, evidence, and resource assumptions.
 
-The seeds are pricing and inventory.
-Reachability includes each seed and their dependent checkout, producing three affected parts.
-Payment is outside the closure.
-All five checks activate, with total weight seven.
+The report lists two changed files and three affected parts.
+Checkout is the third because it depends on both pricing and inventory.
+Both changes together require all five checks, worth seven units.
 
-The previous pricing test depends on pricing, so it is invalidated.
-The previous checkout test depends on checkout, so it is also invalidated.
-The payment review depends only on payment and survives.
-It supports the standing boundary check, leaving six policy units pending across four checks.
-These are results of the declared finite model; no checker is executed by this invocation.
+The old pricing and checkout tests covered parts affected by this change.
+We need fresh results for both.
+The payment review still counts because it depends only on the unaffected payment code.
+That satisfies one check worth one unit.
+
+We now have four checks left.
+They account for six units because the combined checkout test alone takes three.
+CCM calculated this list from the model without running any tests.
 
 Shared and joint work
 ----------------------
 
-A pricing-only batch activates the pricing, compatibility, and payment checks.
-An inventory-only batch activates stock, compatibility, and payment.
-The compatibility check is shared work.
-The combined checkout test appears only for the union and contributes three additional joint units.
-Standing payment work is removed from the interaction comparison.
+If we had submitted the two changes separately, we would have had to check checkout compatibility twice.
+Together we check it once, saving one unit.
+But changing both values at once also requires the combined test, which costs three units.
+The extra test outweighs the saving by two units.
 
-The shared weight is one and the additional joint weight is three.
-Their difference is two.
-A positive net interaction here means the combined activation creates more joint work than it shares.
-It is not a statement that batching is always undesirable, and it is not yet a monetary result.
-Later we will derive the identity behind this calculation.
+We leave the payment review out of this comparison because our policy requires it even when nothing changes.
+Later we will derive the general rule for comparing the two ways of grouping work.
 
 Behavior and evidence
 ---------------------
 
-The example declares four hypotheses with four different observation labels: accepted checkout, wrong price, wrong stock, and payment timeout.
-Each admitted evidence item supplies an explicit compatibility filter over those hypotheses.
-After the edit, only payment evidence survives.
-Its filter leaves three hypotheses and three distinct observations compatible.
-The displayed distinction capacity is therefore approximately 1.585 bits.
+What can still go wrong?
+Our model lists four outcomes.
+Checkout can succeed, charge the wrong price, report the wrong stock level or time out during payment.
+The payment review rules out the timeout under the assumptions of this example.
+It tells us nothing about price or stock, so three outcomes remain possible.
 
-Without changed seeds, all three accepted records survive.
-Their filters intersect to one declared hypothesis and one observation, giving zero distinction bits within this finite universe.
-That result is not a proof of arbitrary checkout correctness.
-It is a statement about the hypotheses the author chose to enumerate.
+The technical report expresses the number of remaining outcomes in bits.
+Here each outcome has its own label, so the value is :math:`\log_2 3`, about 1.585 bits.
+Before the changes, all three earlier results applied.
+Together they left just one outcome, giving :math:`\log_2 1 = 0` bits.
+This calculation can only distinguish the outcomes we listed.
 
 Pricing the declared activities
 -------------------------------

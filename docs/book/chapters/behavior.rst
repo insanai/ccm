@@ -1,28 +1,31 @@
 The outcomes evidence leaves possible
 ======================================
 
-The previous chapters ask which checks are required and supported.
-A different question asks which task outcomes remain compatible with the evidence.
-A failed observation can help answer that question while leaving acceptance unresolved.
-The finite behavioral model exists to keep those two uses of evidence distinct.
+Our example lists four possible outcomes.
+Checkout can succeed, show the wrong price, show the wrong stock level or time out during payment.
+The payment review still applies and rules out the timeout under our model.
+Three possibilities remain, including two ways the checkout could be wrong.
+Reusing one review therefore leaves work to do.
 
-The author enumerates a finite hypothesis universe Pi.
-Each hypothesis has an observation label under a declared observer g.
-Different hypotheses can share the same label when the task treats them as indistinguishable.
-Each admitted evidence item can supply a compatibility subset of Pi.
-The evaluator intersects the subsets belonging to surviving evidence.
+We write :math:`\Pi` for the set of possible outcomes, also called hypotheses.
+An observer :math:`g` assigns each outcome a label.
+For example, if we record only success or failure, the two remaining errors have the same label.
+For each piece of evidence :math:`c`, we list the outcomes :math:`K_c` it allows.
+An outcome remains possible only if every piece of evidence we can still use allows it.
 
 .. math::
 
    K(S)=\bigcap_{c\in C_S}K_c,
    \qquad N(S)=|g(K(S))|.
 
-Here the intersection is taken within the declared universe, with no selected filter leaving the full universe available.
-The runtime reports both the surviving hypothesis count and the count of distinct observation labels.
-The distinction matters: ten hypotheses can all produce one task observation.
+If no evidence applies, every outcome in the model remains possible.
+The report gives two counts.
+The first counts the remaining outcomes.
+The second, :math:`N(S)`, counts how many different labels we can observe.
+Ten ways to fail can all have the same label if the observer records only "failed".
 
-The displayed distinction capacity is the base-two logarithm of the positive observation count.
-The observation count is exact within the supported finite model; the logarithm is a rounded floating-point display.
+For a positive label count, we express the number of distinctions in bits by taking the base-two logarithm.
+CCM counts labels exactly and rounds the logarithm for display.
 
 .. math::
 

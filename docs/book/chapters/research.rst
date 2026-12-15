@@ -1,15 +1,12 @@
 Where the calculus can grow
 ============================
 
-A research program needs more than a list of attractive mathematical subjects.
-Each candidate must define an observable object, a computable quantity, a computational cost, and a claim that an experiment can reject.
-The design record applies that rule to description length, topology, observation abstraction, path entropy, and typed dependency graphs.
-The present executable implements bounded finite instances of the calculus, not every proposed extraction or analysis.
+Would adding more kinds of dependency edges help us choose the right tests?
+We could compare the tests suggested by a richer model with those suggested by the current one.
+We would need to measure both the relevant tests we missed and the extra work the richer model required.
 
-The distinction protects the program from its own ambition.
-A novel-looking scalar can be easy to calculate and difficult to interpret.
-We should first ask which decision the scalar would improve and which cheaper baseline it must outperform.
-The following constructions are research candidates under that discipline.
+The ideas below are research proposals.
+For each one we ask what decision it could improve, what it would cost to compute and what result would persuade us to keep the simpler method.
 
 Description length and change description
 -----------------------------------------

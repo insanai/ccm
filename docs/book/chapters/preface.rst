@@ -1,10 +1,13 @@
 What a number can promise
 =========================
 
-We open a repository because something must change.
-Perhaps a price is wrong, an interface must move, or a service can no longer satisfy its contract.
-The files are visible, but the task is not contained in their line count.
-We must discover what the change can disturb and what evidence would justify accepting it.
+A price changes from 100 to 110.
+The source file has exactly as many lines as before.
+Do we need to test the checkout again?
+Can we still rely on last week's payment review?
+
+We will answer both questions for a small shop.
+The answers depend on how checkout uses the price and what the payment review covered.
 
 A counter can tell us how much text is present.
 A dependency model can tell us which declared assumptions may be invalidated.

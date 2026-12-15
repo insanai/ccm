@@ -1,9 +1,11 @@
 Shared work and additional joint work
 ======================================
 
-Two changes can share a check and still create another check that neither needed alone.
-A single net number can conceal both effects.
-The calculus therefore keeps shared and additional joint work before taking their difference.
+If we review the price and stock changes separately, we check checkout compatibility twice.
+Reviewing them together saves one unit of work because we run that check once.
+The same decision adds a combined checkout test worth three units.
+We spend two extra units overall.
+Reporting the saving and the extra test separately explains where those two units came from.
 
 We compare two disjoint seed batches S and T in a fixed model.
 The implementation rejects overlapping batches in this comparison API.

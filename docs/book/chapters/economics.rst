@@ -1,17 +1,22 @@
 From quantities to an economic scenario
 =======================================
 
-A measured source tree is not an invoice.
-A required check is not an hour.
-A distinction bit is not a dollar.
-To obtain a development scenario we must declare resource quantities and the prices attached to them.
-The theory gives a disciplined place for those declarations, while empirical work must determine how well they predict a particular task.
+Our checkout example leaves six units of verification work.
+How much time should we set aside?
+In our example we allow an hour per unit, so the four pending checks take six hours.
+We also allow 15 minutes to review each of the three affected parts.
+That brings the total to 6.75 hours, or 675 USD at 100 USD per hour.
 
-The current adapter separates implementation, additional agent acceptance work, hosted sessions, human activities, and optional extra spending.
-Implementation quantities attach to selected source files or matched change seeds.
-Human review attaches to the affected closure when a model is supplied.
-Additional check activity attaches to pending policy units after evidence transport.
-These choices preserve the calculus's separation between a description of change, its propagated effects, and its remaining assurance demand.
+Suppose our team can finish a unit in 15 minutes.
+The same checks would take 90 minutes.
+Review still takes 45 minutes, so human work would cost 225 USD.
+The checks stayed the same.
+Our assumption about time explains the entire 450 USD difference.
+
+CCM prices implementation, extra checks by an AI agent, hosted sessions and human work separately.
+For implementation we use the source files selected for the estimate.
+For review we use the parts affected by the change.
+For verification we count only the work left after reusing earlier results.
 
 .. figure:: ../../shared/_static/economics.svg
    :alt: Source workload and residual check units feed explicit AI, tool, and human resource prices before forming the expected cost.

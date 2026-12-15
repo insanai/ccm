@@ -1,10 +1,10 @@
 The shape of the machine
 =========================
 
-A command-line application is easier to reason about when its core can be used without a terminal.
-CCM's workspace follows that rule.
-The finite mathematics lives in a library that does not read files or print reports.
-Filesystem policy and presentation surround it as separate adapters.
+Why do the terminal and JSON reports agree on the number of pending checks?
+Both read the result of the same calculation.
+One part of CCM reads the files, another computes the result, and a third formats it.
+We can test the calculation with a small model in memory without creating files or starting a terminal.
 
 .. figure:: ../../shared/_static/architecture.svg
    :alt: The command application depends on the project adapter, which depends on the scanner and shared core; all layers can use core data and errors.
