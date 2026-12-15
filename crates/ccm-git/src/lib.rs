@@ -267,6 +267,8 @@ fn details(
             delta.kind = "symlink"
         } else if a == b {
             delta.kind = "selection"
+        } else if a.zip(b).is_some_and(|(a, b)| a.1 == b.1) {
+            // Same content under a new mode: keep the default metadata kind.
         } else if left.binary.contains(path) || right.binary.contains(path) {
             delta.kind = "binary"
         } else if !selected.contains(path) {

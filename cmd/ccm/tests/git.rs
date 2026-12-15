@@ -221,3 +221,16 @@ fn byte_names_keep_their_extension_and_cannot_alias_literal_tags() {
     assert!(text.contains(r#""path":{"hex":"ff2e7273"},"kind":"text""#));
     assert!(text.contains(r#""path":"@ccm-hex-ff2e7273.rs","kind":"text""#));
 }
+
+#[test]
+fn a_mode_change_on_a_counted_file_is_metadata() {
+    let r = Repo::new("sha1");
+    r.commit("fn main() {}\n");
+    r.git(&["update-index", "--chmod=+x", "parser.rs"]);
+    r.git(&["commit", "-qm", "executable"]);
+    let out = r.diff(&["HEAD~", "HEAD"]);
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains(r#""kind":"metadata""#), "{text}");
+    assert!(!text.contains("unselected"), "{text}");
+}
