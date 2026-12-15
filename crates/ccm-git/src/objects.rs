@@ -106,7 +106,10 @@ impl Reader {
                     path.push(b'/');
                     stack.push((e.object_id(), path, depth + 1));
                 } else if out
-                    .insert(name(&path), (e.mode().value().into(), e.object_id()))
+                    .insert(
+                        name(&path),
+                        (e.mode().normalized().value().into(), e.object_id()),
+                    )
                     .is_some()
                 {
                     return Err(failure("Duplicate tree path"));
