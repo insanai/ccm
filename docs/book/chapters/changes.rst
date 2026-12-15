@@ -34,6 +34,27 @@ In the current economic adapter, a comparison selects whole changed source files
 A removed file has no current implementation lines, but it can still contribute review work.
 This scope is conservative about what a file-level observation can justify.
 
+Comparing Git revisions
+-----------------------
+
+A source build with the ``git`` feature compares two stored trees without a checkout.
+
+.. code-block:: sh
+
+   ccm diff main...HEAD
+
+The three-dot form compares the unique merge base with the right revision.
+We read blobs as the repository stores them and apply the same selection as a directory scan, so the embedded baseline equals the comparison of two clean checkouts.
+We never run a filter, hook or other program that Git configuration names, and we never fetch a missing object.
+The report adds minimal line edits for each changed text file, with lexical classes for the edited lines.
+We bound the edit distance to 1,024 per file; beyond it we keep the line totals, mark the edits unavailable and return status 4.
+
+``--history N`` counts how often each changed path changed together with other paths in the last :math:`N` first-parent commits.
+``--semantic`` asks a locally installed encoder for related code and tests.
+Both are suggestions for a reviewer.
+Neither adds a dependency edge or discharges a check, so the closure and the estimate below stay the same.
+CMD 0013 states the contract and its proofs.
+
 The model's edge direction
 --------------------------
 

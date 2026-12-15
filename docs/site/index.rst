@@ -203,5 +203,14 @@ For a source build:
    ccm . --json -o report.json
 
 The installed executable measures locally and does not execute source or contact an agent service.
+
+A source build with ``--features git,semantic`` adds ``ccm diff``, which compares stored Git revisions without a checkout, and optional retrieval of related tests with a locally installed encoder.
+The release archives leave both features off.
+
+.. code-block:: sh
+
+   cargo build --release --locked --features git,semantic
+   target/release/ccm diff main...HEAD --history 100
+
 We can add an explicit task model when we need a change and acceptance report.
 The estimates remain resource scenarios with stated assumptions, and the full source inventory remains available without them.
