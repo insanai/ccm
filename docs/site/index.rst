@@ -216,16 +216,17 @@ After installation, ``--semantic`` ranks related code and tests offline.
    ccm model install embeddinggemma-2
    ccm diff main...HEAD --semantic --test-path tests --json
 
-Which test did the diff leave out?
-We used CCM to review ``91e3b45``, a fix to CCM's own handling of large file additions.
-The top semantic match was an unchanged CLI test for a 1,100-line replacement.
-The test and the edit engine had never changed together in the preceding 50 commits.
-The test explains why replacements still need a work limit even when whole additions can bypass the search.
+**Which test should we run after a fix?**
+CCM used to omit the line details for a new 1,100-line file because 1,100 additions exceeded its limit of 1,024 edits.
+We changed CCM to count all the lines in a new file directly.
+Would CCM still warn us if we replaced one existing line with 1,100 lines of new text?
+Semantic search found a test that checks for that warning.
+The test file was absent from the diff and had never changed alongside the edited file in the preceding 50 commits.
 `Reproduce the review <https://github.com/insanai/ccm#which-test-did-the-diff-leave-out>`_.
 
-Every build accepts ``--quality``, which finds duplicated code and lexical risk signals and ranks files for review.
-In a Git comparison, ``--evolution N`` adds churn, rework and renames that were later reversed, and the ranking fuses them with the other analyses.
-The fused score has proven properties: the order of analyses does not matter, an analysis that did not run changes nothing, and more evidence never lowers a file.
+With ``--quality`` we can find duplicated code and patterns worth reviewing.
+With ``--evolution N`` we can see which lines changed repeatedly over the last :math:`N` commits.
+CCM uses both results to suggest which files to read first.
 
 .. code-block:: sh
 

@@ -1,6 +1,6 @@
 ## Git comparisons and local test discovery in every download
 
-CCM 1.0.0-rc.2 brings native Gitoxide comparisons and Candle inference to all six archives and Homebrew.
+CCM 1.0.0-rc.2 includes Git comparisons and local search for related tests in all six archives and Homebrew.
 We can review staged changes and branch history immediately, without a Rust toolchain or an inference server.
 
 ```sh
@@ -10,10 +10,17 @@ ccm diff main...HEAD --history 100 --evolution 100 --quality --html -o change.ht
 
 ### Find tests outside the diff
 
-We used CCM to review [a change to its own diff engine](https://github.com/insanai/ccm/commit/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018).
-The first semantic match was an [unchanged CLI test](https://github.com/insanai/ccm/blob/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018/cmd/ccm/tests/git.rs#L157-L169) that had never changed together with the edited file in the preceding 50 commits.
-Its assertion explains why replacing one line with 1,100 lines still hits the work limit, even though adding a whole file can bypass the search.
-[Reproduce the review](https://github.com/insanai/ccm/blob/v1.0.0-rc.2/README.md#which-test-did-the-diff-leave-out).
+We used CCM to check a [fix for large new files](https://github.com/insanai/ccm/commit/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018).
+A new file has no earlier version to compare, so CCM can list all its lines directly.
+We wanted to make sure the 1,024-edit limit still applied when comparing two existing versions.
+
+Semantic search pointed us to [a test that replaces one line with 1,100 lines](https://github.com/insanai/ccm/blob/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018/cmd/ccm/tests/git.rs#L157-L169).
+It checks for the warning we wanted to preserve.
+The test file was absent from the diff and had never changed alongside the edited file in the preceding 50 commits.
+We ran the suggested test and the new test for adding a file.
+Both passed.
+
+[Reproduce the review](https://github.com/insanai/ccm#which-test-did-the-diff-leave-out) | [Read the updated book (PDF)](https://insanai.github.io/ccm/books/ccm-book-en.pdf)
 
 ```sh
 ccm model install embeddinggemma-2

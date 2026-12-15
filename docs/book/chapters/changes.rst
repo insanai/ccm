@@ -1,15 +1,12 @@
 From two snapshots to a task
 ============================
 
-A snapshot tells us what is present.
-A comparison tells us which selected files have different bytes.
-Neither statement yet tells us why a change is being made.
-The task model supplies that missing context.
+In our shop, the price rises from 100 to 110 and the available stock falls from 10 to 9.
+Neither change adds a line of code.
+How can we tell which files changed?
 
-Our checkout example changes two values.
-The pricing function returns 100 before the edit and 110 afterward.
-The inventory function returns 10 before the edit and 9 afterward.
-The checkout and payment source files retain their bytes.
+We saved the original files in ``examples/book/before`` and the revised files in ``examples/book/after``.
+Each directory gives us a snapshot of the shop at one point in time.
 
 .. code-block:: sh
 
@@ -18,59 +15,85 @@ The checkout and payment source files retain their bytes.
 CCM reports modified pricing and inventory files.
 It also distinguishes added and removed files.
 A comment-only edit is still a byte change, even if it leaves program behavior untouched.
-This is deliberate: the snapshot comparison is an exact file-byte operation, not a semantic equivalence test.
 
 What comparison actually does
 ------------------------------
 
-The project adapter first measures both snapshots under the same selected options.
-It matches root-relative file identities and compares the retained files' bytes, with bounded reads and mutation checks.
-Equal line counts are insufficient to establish equal contents.
-Two files can have the same number of code lines while implementing different functions.
+CCM applies the same selection rules to both directories.
+It matches files by their paths relative to each directory and compares their contents.
+Changing 100 to 110 leaves the line count unchanged, so comparing counts alone would miss the price change.
 
-The comparison retains before and after counts alongside its file status.
-It does not compute a general patch algebra or estimate the implementation effort of individual changed statements.
-In the current economic adapter, a comparison selects whole changed source files in the current snapshot for the rebuild scenario.
-A removed file has no current implementation lines, but it can still contribute review work.
-This scope is conservative about what a file-level observation can justify.
+The report shows the counts before and after the change.
+For a rebuild estimate, CCM includes the entire current version of each changed source file.
+A deleted file contributes no current lines of code, but its removal can still require review.
 
 Comparing Git revisions
 -----------------------
 
-The standard executable compares two stored trees without a checkout.
+To review our branch, we can compare it with the point where it split from ``main``.
 
 .. code-block:: sh
 
    ccm diff main...HEAD
 
-The three-dot form compares the unique merge base with the right revision.
-We apply the directory selection rules to stored blobs.
-Directory comparisons agree when the selection inputs and file bytes agree.
-A checkout filter or end-of-line conversion can change the bytes on disk.
-We never run a filter, hook or other program that Git configuration names, and we never fetch a missing object.
-The report adds minimal line edits for each changed text file, with lexical classes for the edited lines.
-For two nonempty sides we bound the edit distance to 1,024 per file.
-A whole addition or removal needs no search.
-If a comparison exceeds its work or line budget we keep the line totals, mark the edits unavailable and return status 4 unless pending checks require status 3.
+Git calls that starting point the merge base.
+CCM requires a single merge base for this command.
+To review just the changes staged for the next commit, we use ``ccm diff --staged``.
 
-``--history N`` counts how often each changed path changed together with other paths in the last :math:`N` first-parent commits.
-``--semantic`` asks a locally installed encoder for related code and tests.
-Both are suggestions for a reviewer.
-Neither adds a dependency edge or discharges a check, so the closure and the estimate below stay the same.
-CMD 0013 states the contract and its proofs.
+CCM reads the bytes stored in Git without switching branches.
+The files on disk can differ if Git converts line endings or applies a filter during checkout.
+CCM runs no hooks or filters and fetches no missing objects.
+It applies the same file selection rules as a directory comparison.
 
 CCM reviews its own diff engine
 --------------------------------
 
-We asked CCM to review a change to its own diff engine.
-Before `commit 91e3b45 <https://github.com/insanai/ccm/commit/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018>`_, adding a file with more than 1,024 lines could make the comparison report incomplete.
-The fix was simple.
-When the old file is empty, every line is an insertion.
-There is no need to search for a shorter edit script.
+How do we find a test worth running when the test itself did not change?
+We faced that question while fixing a bug in CCM.
 
-**Should a 1,100-line replacement now pass too?**
-We looked for an existing test that would settle the question.
-From a clone of CCM with the full history, we ran the following commands with the RC.2 executable.
+When we compare two versions of a file, CCM looks for lines they have in common.
+This search can be expensive, so CCM limits it to 1,024 edits per file.
+Each line added or removed counts as one edit.
+
+CCM used to apply that limit even when we added a new file.
+Adding a file with 1,100 lines counted as 1,100 edits.
+That exceeded the limit, so CCM showed the file totals and warned that the line details were missing.
+
+We `fixed this <https://github.com/insanai/ccm/commit/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018>`_ by handling new files separately.
+A new file has no previous version, so there are no lines to match.
+CCM now reports all 1,100 lines as additions.
+
+**Did the fix accidentally remove the limit for existing files too?**
+We asked CCM to compare the changed code with the contents of six test files.
+The first result from semantic search was `a test in git.rs <https://github.com/insanai/ccm/blob/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018/cmd/ccm/tests/git.rs#L157-L169>`_.
+The test replaces one existing line with 1,100 lines of new text.
+It checks that CCM still warns us when the change exceeds the limit.
+
+None of those six test files appeared in the diff.
+In the previous 50 commits, the top match had never changed alongside the code we fixed.
+A search based on which files changed together would have missed this test.
+
+How CCM counts edits
+~~~~~~~~~~~~~~~~~~~~
+
+For two versions that both contain text, CCM looks for the fewest line insertions and deletions that explain the change.
+Replacing one line with 1,100 lines of new text takes one deletion and 1,100 insertions.
+That makes 1,101 edits, well above the 1,024 limit.
+In fact, the file grew by 1,099 lines, so CCM knows the change exceeds the limit before it even starts looking for matches.
+
+If CCM reaches a work or line limit during the comparison, the report still gives the file totals.
+It marks the line edits unavailable and returns exit status 4.
+The test passes when it observes that warning.
+If we also request ``--fail-on-pending`` and checks remain open, status 3 takes precedence.
+
+Reproducing the search
+~~~~~~~~~~~~~~~~~~~~~~
+
+From a full clone of CCM we compare the fix with its parent.
+The first command installs the model once (about 1.52 GB).
+The second compares Rust files and searches four test directories.
+We ask Git history how often files changed together with ``--history 50``.
+With ``--semantic``, we also ask which files contain similar code.
 
 .. code-block:: sh
 
@@ -80,8 +103,15 @@ From a clone of CCM with the full history, we ran the following commands with th
      --test-path crates/ccm-candle/tests --test-path crates/ccm-semantic/tests \
      --json > review.json
 
-We limited the comparison to Rust and searched the six integration test files present in those four directories.
-All six were unchanged by the commit.
+How can CCM compare code in two files that never changed together?
+The model converts each passage of code into a list of numbers called an *embedding*.
+CCM compares the direction of these vectors using cosine similarity.
+It ranks the test files by how closely their passages match the changed code.
+
+We start with ``retrieval.matches`` in ``review.json``.
+Each result gives us a file to open under ``target.path``.
+A higher similarity score means the model found a closer match.
+The last column counts commits in which that file and ``edits.rs`` both changed.
 
 .. list-table:: Top matches for ``edits.rs`` in CCM
    :header-rows: 1
@@ -100,13 +130,21 @@ All six were unchanged by the commit.
      - 0.790
      - 0
 
-The first match points to `the CLI test for staged conflicts and the edit limit <https://github.com/insanai/ccm/blob/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018/cmd/ccm/tests/git.rs#L157-L169>`_.
-It replaces one existing line with 1,100 lines and expects exit status 4.
-The old side contains text, so the general edit limit still applies.
-We can keep this test alongside the new whole-file test.
+History would have led us to ``parity.rs``.
+In the first match, ``git.rs``, we found the check for exit status 4 at line 164.
+The third suggestion tests the model itself, even though its score is close to the first two.
+A score of 0.806 does not mean an 80.6% chance that the test covers the change.
 
-The similarity score tells us where to look.
-The assertion tells us what behavior to preserve.
+We ran both the existing command-line test and the new test for whole files.
+
+.. code-block:: sh
+
+   cargo test --locked -p ccm --test git staged_conflict_and_edit_limit
+   cargo test --locked -p ccm-git whole_files_need_no_search
+
+Both passed.
+CCM suggests where to look.
+Only the checks and evidence in our project model determine what still needs verification and how that affects the estimate.
 
 Reading the evidence
 ~~~~~~~~~~~~~~~~~~~~
@@ -121,10 +159,9 @@ The window ended at the parent and contained 50 first-parent commits.
 The edit engine had changed only once there, alongside the parity test.
 History alone supplied no link to the CLI test.
 
-The winning target span in ``retrieval.matches`` was the half-open byte range ``[3942, 5322)`` in ``cmd/ccm/tests/git.rs`` at the right revision.
-It covers lines 133 through 188, including the assertion at line 164.
-The third match concerns encoder tests, so we should inspect even close scores before acting on them.
-The scores are similarities, not probabilities.
+The first result points to bytes 3942 through 5321 in ``cmd/ccm/tests/git.rs`` at the fixed revision.
+That range covers lines 133 through 188.
+CCM compares passages of code, so a result can span more than one test.
 
 We ran the Linux x86-64 musl executable with six Rayon threads and 768-dimensional float32 vectors.
 The first run embedded six query chunks and 59 candidate chunks in 44.86 seconds.
@@ -137,19 +174,26 @@ They do not establish a general advantage over lexical search.
 Where to look first
 -------------------
 
-A large change raises a practical question: which files deserve a careful reading first?
-``--quality`` reads the program files once more and reports exact clones and lexical risk signals.
-``ccm diff --evolution N`` walks :math:`N` first-parent commits and measures churn, short-lived and restored lines, and renames that were later reversed.
-A coding agent that renames ``count`` to ``total`` and back again appears as a reversal on that file.
+Which files deserve a careful reading first?
+``--quality`` finds repeated blocks of code and patterns worth checking.
+``--evolution N`` looks back through :math:`N` commits, following the first parent at each merge.
+It counts lines added and removed, finds lines that disappeared and returned, and flags renames that were later reversed.
+For example, renaming ``count`` to ``total`` and then back to ``count`` can show up as a reversal.
 
 .. code-block:: sh
 
    ccm diff main...HEAD --evolution 500 --history 500 --quality --html -o change.html
 
-The report fuses every analysis that ran into one score per file, a weighted noisy-OR of bounded channel concerns.
-The order of the analyses does not matter, an analysis that did not run changes nothing, and more evidence of any kind never lowers a file.
-The score orders files for review; it is not a probability of a defect, and it adds no dependency edge or required check.
-Risk signals in particular are pointers, not proven vulnerabilities, and a report never repeats a matched secret.
+The report ranks files so we can choose where to start reading.
+For example, a file with duplicated code can move up the list if its lines have also changed repeatedly.
+Running the analyses in a different order leaves the scores unchanged.
+Skipping an analysis contributes nothing to the score.
+A stronger signal can only increase the score or leave it unchanged.
+
+The score gives a review order, not the probability of a defect.
+A suspicious pattern needs inspection.
+CCM omits the text of any detected secret from the report.
+These suggestions leave dependencies and required checks unchanged.
 CMD 0014 states the definitions, the bounds and the Lean proofs.
 
 ``--html`` writes a summary with the first rows of each table.
@@ -159,10 +203,11 @@ When an optional analysis is slow, such as the first embedding of a large tree, 
 The model's edge direction
 --------------------------
 
-We now declare that checkout depends on pricing and inventory.
-The graph records the direction in which invalidation travels: an assumption points to its dependent.
-A pricing edit therefore reaches checkout.
-A checkout edit does not automatically reach pricing through the same edge.
+Back in our shop, suppose we change the price.
+Checkout uses that price, so we need to check that it still calculates the right total.
+This is why the arrow in our model points from pricing to checkout.
+Following it tells us what to check next.
+Editing checkout alone gives us no reason to follow the same arrow backwards.
 
 .. figure:: ../../shared/_static/change.svg
    :alt: Pricing and inventory point to checkout; payment is an unchanged isolated boundary. The affected closure contains the two seeds and checkout.
@@ -171,10 +216,9 @@ A checkout edit does not automatically reach pricing through the same edge.
    The declared dependency model for the running example.
    The payment part has no dependency edge in this model.
 
-This graph is supplied by the model author.
-The lexical language registry does not extract it.
-Broad counting support and automatic semantic dependency extraction are separate engineering problems.
-Tree-sitter, code property graphs, compiler data, and patches can become future adapters, but a source counter does not obtain their guarantees merely by recognizing an extension.
+We write these dependencies in the project model.
+A semantic match might give us a reason to investigate another file.
+CCM only follows an arrow after we declare that dependency.
 
 A task is more than a changed set
 ---------------------------------
@@ -186,16 +230,13 @@ Either edit activates checkout compatibility.
 Their combination activates an additional combined checkout test.
 A payment boundary review is standing work, active even with no edit seeds.
 
-The model's context identity binds these declarations to a task, source snapshot, environment, and policy by author assertion.
-The identity is required, but the current executable does not authenticate it or cryptographically bind it to source bytes.
-A precise string is a useful discipline; it is not a substitute for a provenance mechanism.
+The model also needs a context name.
+We use it to record which version of the source, task and testing policy the model describes.
+CCM relies on us to keep that description accurate.
 
-We can let comparison paths supply the seeds when those paths match declared artifacts.
-We can also supply explicit seeds with repeated ``--changed`` options.
-Explicit names are particularly useful when artifacts represent interfaces or environmental assumptions rather than files.
-An abstract artifact can participate in exact finite reasoning while remaining unmapped to an implementation line count.
-The estimate must then preserve the unpriced scope.
+By default, CCM can use changed paths that match names in the model as starting points.
+We can also name each starting point with ``--changed``.
+For example, an interface or deployment setting can change even if it has no file of its own.
+CCM can follow its dependencies, but it cannot estimate source lines for a part with no corresponding file.
 
-The next chapter makes these declarations executable.
-The result will explain three different sets: the files whose bytes changed, the parts reached by invalidation, and the checks that remain open.
-Keeping those sets distinct is the first step toward an intelligible change report.
+In the next chapter we run this model and see why two edited files lead to three affected parts and four pending checks.

@@ -10,34 +10,58 @@
 [![Build and test status](https://github.com/insanai/ccm/actions/workflows/ci.yml/badge.svg)](https://github.com/insanai/ccm/actions/workflows/ci.yml)
 [![LGPL 3.0 or later](https://img.shields.io/badge/license-LGPL--3.0--or--later-ee77ad)](COPYING.LESSER)
 
-CCM, the Code Counter Machine, is a fast command-line tool that measures source code, analyzes the impact of software changes, and estimates the AI, tool, and human resources needed to deliver them.
+CCM, the Code Counter Machine, counts source lines, compares versions of a project and helps us plan a code review.
 
-At its simplest, CCM gives us an instant, accurate inventory of a codebase: programming languages, file counts, lines of code, comments, and blank lines.
-When we are planning or reviewing a change, CCM goes beyond simple line counting to answer three practical questions for developers and engineering leaders:
+Run `ccm .` to see how many files, lines of code, comments and blank lines each language contributes.
+When we change the code, we can ask three more questions.
 
-* **What did this change touch?** Compare two snapshots of a project and trace how edits in one file ripple through dependent components.
-* **What still needs testing or review?** See which existing test results and reviews remain valid for unchanged parts of the system, and which checks must be re-run before release.
-* **What will the work cost?** Estimate a transparent resource budget broken down across AI coding agents, hosted development sessions, human code review, and remaining verification work.
+* **What changed?** Compare two directories, two Git commits or the changes staged for the next commit.
+* **What should we test?** Search for related tests, including tests outside the diff. With a project model, we can also see which checks we need to repeat and which results we can reuse.
+* **What will the work cost?** Estimate spending on AI tools, hosted sessions, human review and testing using prices we can edit.
 
-Every run produces the same underlying analysis at the level of detail we need: a clean terminal summary for daily development, a standalone HTML report for team and stakeholder reviews, and structured JSON, NDJSON, or CSV output for CI pipelines, dashboards, and AI agents.
+We can read the summary in the terminal, share a standalone HTML report or export JSON, NDJSON or CSV for automation.
 
 CCM is written in Rust.
-**Git comparisons and local semantic retrieval are built into every RC.2 archive.**
+**Git comparisons and local search for related code and tests are built into every RC.2 archive.**
 It runs entirely on the local machine, never executes the code it scans, and never sends source code or telemetry to an external service.
 
 **New in RC.2** | [Find a related test](#which-test-did-the-diff-leave-out) | [Review duplicated code](#review-a-change-in-rc2) | [Inspect revision history](#git-comparisons-and-local-retrieval)
 
 ## Which test did the diff leave out?
 
-We asked CCM to review a change to its own diff engine.
-Before [commit 91e3b45](https://github.com/insanai/ccm/commit/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018), adding a file with more than 1,024 lines could make the comparison report incomplete.
-The fix was simple.
-When the old file is empty, every line is an insertion.
-There is no need to search for a shorter edit script.
+How do we find a test worth running when the test itself did not change?
+We faced that question while fixing a bug in CCM.
 
-**Should a 1,100-line replacement now pass too?**
-We looked for an existing test that would settle the question.
-From a clone of CCM with the full history, we ran the following commands with the RC.2 executable.
+When we compare two versions of a file, CCM looks for lines they have in common.
+This search can be expensive, so CCM limits it to 1,024 edits per file.
+Each line added or removed counts as one edit.
+
+CCM used to apply that limit even when we added a new file.
+Adding a file with 1,100 lines counted as 1,100 edits.
+That exceeded the limit, so CCM showed the file totals and warned that the line details were missing.
+
+We [fixed this](https://github.com/insanai/ccm/commit/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018) by handling new files separately.
+A new file has no previous version, so there are no lines to match.
+CCM now reports all 1,100 lines as additions.
+
+**Did the fix accidentally remove the limit for existing files too?**
+We asked CCM to compare the changed code with the contents of six test files.
+The first result from semantic search was [a test in `git.rs`](https://github.com/insanai/ccm/blob/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018/cmd/ccm/tests/git.rs#L157-L169).
+The test replaces one existing line with 1,100 lines of new text.
+It checks that CCM still warns us when the change exceeds the limit.
+
+None of those six test files appeared in the diff.
+In the previous 50 commits, the top match had never changed alongside the code we fixed.
+A search based on which files changed together would have missed this test.
+
+We ran the suggested test alongside the new test for adding a file.
+Both passed.
+
+<details>
+<summary>Reproduce the search in CCM's repository</summary>
+
+From a full clone of CCM, we compare the fix with its parent.
+We install the model once (about 1.52 GB), then search four test directories offline.
 
 ```sh
 ccm model install embeddinggemma-2
@@ -47,23 +71,12 @@ ccm diff ab33045 91e3b45 --include-ext rs --history 50 --semantic \
   --json > review.json
 ```
 
-We limited the comparison to Rust and searched the six integration test files present in those four directories.
-All six were unchanged by the commit.
+In `review.json`, the first result under `retrieval.matches` names `cmd/ccm/tests/git.rs` in `target.path`.
+The `--history 50` option lets us check how often each suggested file changed with the edited file.
 
-| Top matches for `edits.rs` | Similarity | Shared commits in the preceding 50 |
-| --- | ---: | ---: |
-| `cmd/ccm/tests/git.rs` | 0.806 | 0 |
-| `crates/ccm-git/tests/parity.rs` | 0.798 | 1 |
-| `crates/ccm-candle/tests/encoder.rs` | 0.790 | 0 |
+[Read how the search works](docs/cmd/records/0013-git-and-semantic-analysis.rst)
 
-The first match points to [the CLI test for staged conflicts and the edit limit](https://github.com/insanai/ccm/blob/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018/cmd/ccm/tests/git.rs#L157-L169).
-It replaces one existing line with 1,100 lines and expects exit status 4.
-The old side contains text, so the general edit limit still applies.
-We can keep this test alongside the new whole-file test.
-
-The similarity score tells us where to look.
-The assertion tells us what behavior to preserve.
-[CMD 0013](docs/cmd/records/0013-git-and-semantic-analysis.rst) describes the retrieval algorithm and its limits.
+</details>
 
 [![Standalone CCM review report](docs/shared/_static/report.png)](https://insanai.github.io/ccm/_static/report.html)
 
@@ -71,21 +84,14 @@ The assertion tells us what behavior to preserve.
 
 ## Features
 
-* **Clear, readable reports:** Aligned terminal tables with grouped numbers, language percentages, automatic color coding, and a concise resource summary.
-* **Shareable and machine-readable outputs:** Standalone HTML reports for meetings and audits, plus JSON, NDJSON, and CSV formats for automation and AI agents.
-* **Broad language coverage:** 67 built-in lexical scanners and a catalog of 658 language names, file formats, and aliases, covering the language names and extensions used by `cloc`, `scc`, and SLOC tools.
-* **Accurate handling of mixed files:** Explicit counting rules for UI components, documentation markup, fenced code blocks in Markdown, strings, nested comments, and embedded languages such as scripts and styles inside HTML.
-* **Predictable file selection:** Respects scoped ignore files (such as `.gitignore`), filters out generated files, supports file-extension overrides, and enforces explicit limits on memory, file size, and worker threads.
-* **Review priorities.** Exact clones and lexical risk signals identify places worth reading first.
-* **Native Git comparisons.** Gitoxide compares staged changes, two revisions or a branch against its merge base.
-* **Local test discovery.** Candle ranks up to five related files per changed source, with a separate, verified EmbeddingGemma 2 installation.
-* **Code evolution.** First-parent history reveals churn, restored lines and reversed identifier renames.
-* **Change impact analysis:** Exact byte-level file comparisons between two snapshots, paired with an optional dependency model that traces paths from modified files to affected downstream components.
-* **Verification and test reuse:** Tracks which checks are invalidated by a change, which previous test or review results still hold, and when combining two changes triggers shared or additional integration checks.
-* **Transparent 2026 cost modeling:** Separates AI implementation tokens, hosted sandbox sessions, human review hours, and remaining verification work using an editable 2026 research profile.
-* **Portable, zero-setup executables:** Prebuilt native binaries for Linux, Windows, macOS, and FreeBSD, packaged with license texts, source commit provenance, and SHA-256 checksums.
+* **Count mixed files.** CCM recognizes code inside Markdown fences and scripts and styles inside HTML. Its 67 scanners cover a catalog of 658 language names, formats and aliases.
+* **Choose what counts.** Follow local ignore rules, exclude generated files, override file extensions and set limits on memory, file size and worker threads.
+* **Review a change.** Find repeated blocks of code, lines that were removed and later restored, and names that changed and then changed back.
+* **Find related tests.** With EmbeddingGemma 2 installed, CCM suggests up to five files for each changed source file. The model runs locally.
+* **Trace the impact.** Declare which parts depend on each other and when a change requires an extra integration test.
+* **Estimate costs.** Adjust the 2026 research profile to reflect local prices and the time we spend reviewing changes.
+* **Run on Linux, Windows, macOS or FreeBSD.** Downloads include licenses and a record of the source commit. We publish SHA-256 checksums for each release.
 
-The 658 entries in the language catalog include file formats and aliases mapped to shared counting rules; CCM does not claim 658 full compilers.
 [The counting policies](docs/language-catalog.rst) explain how the native scanners and declarative rules classify every line.
 
 ## A real source tree
@@ -163,7 +169,7 @@ Rather than silently guessing or inventing numbers, CCM explicitly reports unkno
 
 ## Review a change in RC.2
 
-We can open a review with the files that share the most duplicated code or carry the strongest lexical risk signals.
+Start with the files that contain the most duplicated code or patterns worth checking.
 The summary explains why each file ranks highly.
 The technical report lets us inspect the evidence in detail.
 
@@ -172,29 +178,37 @@ ccm . --quality --html -o review.html
 ccm . --quality --html --technical -o detail.html
 ```
 
-We can add the history of churn, rework and reversed renames to the same review.
+For a Git repository we can also see where lines changed repeatedly or a rename was later undone.
 The ranking helps us decide where to look first.
 Only declared dependencies and verification evidence determine which checks remain open.
 
 ## Git comparisons and local retrieval
 
-The standard binary reads Git objects with Gitoxide and runs the text encoder on CPU with Candle.
-We can start immediately with the first three commands inside a Git repository.
-We install the model once for the last command.
+Inside a Git repository, the first command shows what we have staged for the next commit.
+The second compares the latest commit with its parent.
+The third shows what changed on our branch since it split from `main` and adds context from the last 100 commits.
 
 ```sh
-ccm diff HEAD~1 HEAD --json
 ccm diff --staged
+ccm diff HEAD~1 HEAD --json
 ccm diff main...HEAD --history 100 --evolution 100 --quality --html -o change.html
+```
+
+Gitoxide reads the data stored in Git without switching branches or running Git commands.
+The three-dot form requires a single common starting point (merge base).
+
+To find related tests in a project with a `tests` directory, we add `--semantic`.
+The install command uses curl to download and verify about 1.52 GB of model files.
+Candle runs the model offline on the CPU.
+
+```sh
 ccm model install embeddinggemma-2
 ccm diff main...HEAD --semantic --test-path tests --json
 ```
 
-We compare stored objects without running Git, applying checkout filters or fetching missing history.
-The three-dot form requires one merge base.
-Only explicit model installation uses curl and downloads about 1.52 GB into the user data directory.
-Analysis runs offline.
-We can repeat `--test-path` to restrict candidates, choose `--dimension 256` or `768`, try `--asymmetric` queries or disable the vector cache with `--no-cache`.
+We can repeat `--test-path` to search several directories.
+CCM saves the model's numerical representations of code (embeddings) so it can reuse them on the next run.
+Use `--no-cache` to disable this cache.
 
 On Linux x86-64 the CCM example above took 44.86 seconds with an empty vector cache and 1.28 seconds on a repeat run.
 The second run reused all 65 vectors and returned the same five matches.
@@ -207,31 +221,27 @@ We use `ccm -- diff` or `ccm -- model` to scan a directory with a reserved name.
 
 ## Why a different cost method?
 
-Many source-code counters end their output with a single dollar estimate based on an uncalibrated 1980s or 1990s formula such as basic COCOMO.
-That approach converts raw line counts directly into human person-months, which is a poor default for modern AI-assisted software development:
+A one-line price change can require a checkout test and a human review.
+A thousand lines of generated code might take less work to check.
+How much should we budget for each change?
 
-* **Line counts alone hide context:** 1,000 lines of fresh core logic, 1,000 lines of AI-generated boilerplate, a reused library, and a small patch to a critical module all carry very different costs and risks.
-* **AI and tooling costs are missing:** Traditional size-to-labor formulas do not account for AI model token spend, hosted coding sandboxes, existing automated test coverage, or the human effort required to review and verify AI-assisted changes.
-
-Full [COCOMO II](https://boehmcsse.org/tools/cocomo-ii/) remains a serious estimation model when an organization calibrates its cost drivers to local historical project data.
-Our objection is to presenting a code counter's default, uncalibrated line-count formula as a meaningful present-day development budget.
-Instead, CCM separates **what work a change requires** from **how that work is priced**:
+A team with historical project data can calibrate a model such as [COCOMO II](https://boehmcsse.org/tools/cocomo-ii/).
+For a review in progress, we want to see which activities account for the estimate.
+CCM separates **what work remains** from **what we expect to pay for it**.
 
 ```text
 declared change -> affected parts -> required checks -> reusable evidence
 source workload + remaining checks -> AI, tool, and human resources -> cost
 ```
 
-CCM computes its estimates in two distinct steps:
+1. **Identify the work.** Our project model tells CCM which parts depend on the files we changed. CCM lists the required checks and identifies earlier results we can reuse.
+2. **Price the work.** CCM estimates AI usage, hosted sessions, human review and the checks still open. We can allow for rework if some changes take several attempts.
 
-1. **Impact and verification calculation (the finite change model):** From a declared dependency and verification model, CCM calculates which parts of the system a change affects, which verification checks are triggered, and which checks remain pending after reusing valid test or review evidence from unchanged components.
-2. **Activity-based resource pricing (the economic adapter):** CCM prices each activity separately (AI implementation tokens, hosted sandbox sessions, human code review, and the remaining verification checks) and then applies an explicit rework rate for changes that require multiple passes.
+Without a project model, CCM estimates what it might cost to rebuild the selected code with AI.
+It marks project-specific testing work as unknown.
 
-When we scan a repository without a task or change model, CCM still prices a baseline "AI rebuild" scenario for the code while leaving project-specific verification work marked as unknown.
-
-The default 2026 cost profile combines published 2026 engineering research priors, inferred input/output token workloads, provisional language multipliers, reference model and sandbox prices, and explicit hourly assumptions for human engineering time.
-These figures are transparent R&D planning assumptions, not live billing telemetry or a guaranteed price quote.
-We can inspect the complete calculation with `--technical` and customize any rate or assumption with `--cost-profile` or command-line flags.
+The 2026 profile estimates token use from published examples and assumes rates for tools and human time.
+We can inspect the assumptions with `--technical` and supply our own rates with `--cost-profile`.
 The [economic model](docs/economics.rst) and [the CCM book](https://insanai.github.io/ccm/book/chapters/economics.html) explain the exact equations, research sources, and how to calibrate the model to a team's own data.
 
 ## A change we can explain
@@ -241,16 +251,25 @@ ccm examples/book/after --compare examples/book/before \
     --model examples/book/checkout.ccm --technical
 ```
 
-The repository includes a complete example of an e-commerce checkout service (`pricing.rs`, `inventory.rs`, `checkout.rs`, and `payment.rs`) before and after a change.
-In this example, edits to pricing and inventory ripple through `checkout.rs`, reaching **three affected parts** while leaving `payment.rs` untouched.
-Based on the rules in `examples/book/checkout.ccm`, those edits trigger **seven weighted units of verification work** across unit tests, compatibility checks, a joint checkout integration test (needed only when pricing and inventory change together), and a payment boundary review.
-Because the payment module did not change, CCM reuses the existing accepted review for the payment boundary, leaving **six check units pending**.
-Combining AI implementation, hosted tool sessions, human review of the affected files, and those six remaining verification units produces a default budget scenario of **675.86 USD**.
-In the technical report, we can inspect why each check was triggered and which earlier review result still covers the unchanged payment boundary.
-Only a previously passed test or accepted review can satisfy a required check; a recorded test failure identifies a defect and never counts as acceptance.
+In the shop example, we changed the price in `pricing.rs` and the stock level in `inventory.rs`.
+Checkout uses both values, so we need to check `checkout.rs` too.
+That gives us **two changed files and three affected parts**.
 
-Today, the dependency and verification model is declared explicitly by the author in a `.ccm` file, and CCM analyzes that model without executing the project's test suite.
-Automatic semantic dependency extraction from source code, cryptographically signed test certificates, live billing ledgers, and empirical labor calibration remain ongoing research work.
+The rules in `examples/book/checkout.ccm` require five checks.
+The previous payment review still counts because it depends only on `payment.rs`, which neither change affects.
+That leaves **four checks**.
+
+* The pricing, stock and checkout compatibility checks cost one unit of work each.
+* Changing both price and stock also requires a combined checkout test worth three units.
+
+Those four checks add up to **six units of work**.
+At one hour per unit, plus 15 minutes to review each of the three affected parts, we budget 6.75 hours.
+At 100 USD per hour that comes to 675 USD.
+The estimated AI and hosting charges bring the total to **675.86 USD**.
+
+CCM reads the rules and recorded results in the `.ccm` file.
+It does not run the tests.
+A failed test leaves the check open, and a semantic match alone cannot satisfy it.
 
 ## Build and contribute
 
