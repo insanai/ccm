@@ -48,6 +48,8 @@ jobs:
       - run: rustup toolchain install 1.100.0 --profile minimal
       - run: cargo +1.100.0 check --workspace --all-targets --all-features --locked
       - run: cargo +1.100.0 test --workspace --all-features --locked
+      - run: cargo +1.100.0 test --locked -p ccm --no-default-features
+      - run: cargo +1.100.0 test --locked -p ccm --no-default-features --features git
   freebsd:
     name: Test FreeBSD 15.1
     runs-on: ubuntu-24.04
@@ -56,17 +58,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Refresh VM host package indexes
+        run: sudo apt-get update -qq
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         with:
           release: '15.1'
           arch: x86_64
           usesh: true
-          mem: 4096
+          mem: 6144
           cpu: 4
           prepare: pkg install -y bash git
           run: |
             set -eu
             # The quarterly FreeBSD package can lag the workspace minimum.
+            export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
             export PATH="/usr/local/bin:$PATH"
             tools=$(mktemp -d)
             while read -r digest asset; do

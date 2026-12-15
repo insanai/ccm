@@ -44,7 +44,7 @@ jobs:
             runner: windows-2025
             target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       TARGET: ${{ matrix.target }}
       MACOSX_DEPLOYMENT_TARGET: '12.0'
@@ -88,12 +88,14 @@ jobs:
   freebsd:
     name: Build freebsd-amd64
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.tag || github.ref }}
+      - name: Refresh VM host package indexes
+        run: sudo apt-get update -qq
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         env:
           RELEASE_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
@@ -101,13 +103,14 @@ jobs:
           release: '15.1'
           arch: x86_64
           usesh: true
-          mem: 4096
+          mem: 6144
           cpu: 4
           envs: RELEASE_TAG
           prepare: pkg install -y bash git
           run: |
             set -eu
             # The quarterly FreeBSD package can lag the workspace minimum.
+            export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
             export PATH="/usr/local/bin:$PATH"
             tools=$(mktemp -d)
             while read -r digest asset; do
@@ -121,7 +124,7 @@ jobs:
             rustc --version | grep '^rustc 1\.100\.0 '
             git config --global --add safe.directory "$PWD"
             if [ -n "${RELEASE_TAG:-}" ]; then export CCM_RELEASE_TAG="$RELEASE_TAG"; fi
-            cargo test --release --workspace --locked
+            cargo test --release --workspace --locked --target x86_64-unknown-freebsd
             cargo build --release --locked -p ccm --target x86_64-unknown-freebsd
             cargo run --quiet -p xtask -- dist x86_64-unknown-freebsd
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -187,7 +190,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           visibility=(--latest)
-          if [[ "$RELEASE_TAG" == *-* ]]; then
+          if [[ "$RELEASE_TAG" == *-* && "$RELEASE_TAG" != *-rc.* ]]; then
             visibility=(--prerelease --latest=false)
           fi
           gh release create "$RELEASE_TAG" \

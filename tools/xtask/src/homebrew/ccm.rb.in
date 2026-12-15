@@ -31,7 +31,7 @@ class Ccm < Formula
     bin.install "ccm"
     doc.install "README.rst"
     pkgshare.install "BUILD-INFO.txt", "NOTICE", "COPYING", "COPYING.LESSER",
-                     "LICENSE-language-data"
+                     "LICENSE-language-data", "THIRD-PARTY-NOTICES"
   end
 
   test do
@@ -40,5 +40,10 @@ class Ccm < Formula
     report = shell_output("#{bin}/ccm --json --no-cost #{testpath}")
     assert_match '"code":1', report
     assert_match '"complete":true', report
+    system "git", "init", "-q"
+    system "git", "add", "hello.rs"
+    diff = shell_output("#{bin}/ccm diff --staged --semantic --embedding-model missing --json", 4)
+    assert_match '"schema":"git-analysis-v1"', diff
+    assert_match '"code":"model-install"', diff
   end
 end

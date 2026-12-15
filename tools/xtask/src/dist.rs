@@ -41,6 +41,7 @@ pub(super) fn run(arguments: &[String]) -> Result<(), String> {
         .join("release")
         .join(executable);
     smoke(&root, &binary)?;
+    check_adapters(&root, &binary)?;
     let stage = output.join("staging").join(package);
     std::fs::create_dir_all(&stage).map_err(error)?;
     std::fs::copy(&binary, stage.join(executable)).map_err(error)?;
@@ -50,6 +51,7 @@ pub(super) fn run(arguments: &[String]) -> Result<(), String> {
         "COPYING",
         "COPYING.LESSER",
         "NOTICE",
+        "THIRD-PARTY-NOTICES",
     ] {
         std::fs::copy(root.join(file), stage.join(file)).map_err(error)?;
     }
@@ -139,6 +141,35 @@ fn smoke(root: &Path, binary: &Path) -> Result<(), String> {
         return Err(
             "The release executable did not produce a complete branded HTML report".into(),
         );
+    }
+    Ok(())
+}
+
+/// Check both default features without installing weights or using the network.
+fn check_adapters(root: &Path, binary: &Path) -> Result<(), String> {
+    // HEAD is present even in the shallow checkout used by release automation.
+    let output = Command::new(binary)
+        .current_dir(root)
+        .args([
+            "diff",
+            "HEAD",
+            "HEAD",
+            "--json",
+            "--semantic",
+            "--embedding-model",
+            "missing",
+        ])
+        .output()
+        .map_err(error)?;
+    let report = String::from_utf8(output.stdout).map_err(error)?;
+    if output.status.code() != Some(4)
+        || !report.contains(r#""schema":"git-analysis-v1""#)
+        || !report.contains(r#""retrieval":{"status":"failed","code":"model-install""#)
+    {
+        return Err(format!(
+            "Expected a working Git comparison and missing model diagnostic: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
     }
     Ok(())
 }

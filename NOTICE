@@ -21,3 +21,9 @@ The documentation also includes Typeset (BSD-2-Clause), Hypher (BSD-3-Clause),
 and TeX US English hyphenation patterns for browser Knuth-Plass line breaking;
 their licenses and provenance accompany docs/shared/_static/data/typography/.
 These web assets are not linked into the executable or included in binary archives.
+
+Git and local retrieval
+The standard build includes Gitoxide, Candle, tokenizers and their dependencies.
+See THIRD-PARTY-NOTICES for the Rust package inventory and license texts.
+We distribute no model weights. Explicit model installation displays the
+model card license and linked terms before downloading the pinned revision.
