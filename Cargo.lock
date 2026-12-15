@@ -65,6 +65,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ccm-ai"
+version = "1.0.0-beta.3"
+dependencies = [
+ "ccm-core",
+]
+
+[[package]]
 name = "ccm-art"
 version = "1.0.0-beta.3"
 
@@ -75,6 +82,14 @@ version = "1.0.0-beta.3"
 [[package]]
 name = "ccm-digest"
 version = "1.0.0-beta.3"
+
+[[package]]
+name = "ccm-embed"
+version = "1.0.0-beta.3"
+dependencies = [
+ "ccm-core",
+ "ccm-digest",
+]
 
 [[package]]
 name = "ccm-git"
