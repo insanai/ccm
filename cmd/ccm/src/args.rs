@@ -173,6 +173,9 @@ pub(crate) fn parse_for(
 }
 
 fn validate(args: &mut Args) -> Result<(), Error> {
+    if args.quality && matches!(args.format, Format::Csv | Format::Ndjson) {
+        return Err(usage("--quality requires terminal, JSON or HTML output"));
+    }
     if args.help || args.version || args.languages || args.licenses {
         return Ok(());
     }

@@ -116,12 +116,15 @@ pub(super) fn run(words: impl Iterator<Item = String>) -> Result<u8, Error> {
     let mut found = Found::default();
     let mut partial = sections(&mut out, &c, &options, &args, &bundle, json, &mut found);
     let analysis = attention(&c, &args, &bundle, &options, found);
-    partial |= matches!(analysis.quality, Some(Err(_)));
+    partial |= analysis.incomplete();
     bundle.analysis = Some(analysis);
     let text = if html {
         out.push('}');
         crate::html::render(&bundle, &args, Some(&out.finish()?))?
     } else if json {
+        // Advisory channels belong to the envelope. Keep the comparison invariant.
+        crate::json::analysis(&bundle, &mut out);
+        bundle.analysis = None;
         out.push_str(",\"baseline\":");
         out.push_str(&crate::json::render(&bundle, &args)?);
         out.push_str("}\n");

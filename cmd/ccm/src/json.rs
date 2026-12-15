@@ -4,7 +4,7 @@ use ccm_core::Counts;
 use std::fmt::Write;
 
 /// Appends the `--quality` members when the run measured them.
-fn analysis(bundle: &Bundle, out: &mut Buffer) {
+pub(crate) fn analysis(bundle: &Bundle, out: &mut Buffer) {
     if let Some(analysis) = &bundle.analysis {
         let mut text = String::new();
         crate::quality::render_json(analysis, &mut text);

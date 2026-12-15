@@ -51,6 +51,15 @@ pub(crate) struct Scanned {
 }
 
 impl Analysis {
+    /// True when the requested analysis failed or hit a coverage limit.
+    pub(crate) fn incomplete(&self) -> bool {
+        match &self.quality {
+            Some(Ok(q)) => q.truncated || q.clones.truncated,
+            Some(Err(_)) => true,
+            None => false,
+        }
+    }
+
     /// An analysis with no channel active yet.
     pub(crate) fn new(quality: Option<Result<Quality, Error>>) -> Self {
         let mut analysis = Self {
@@ -116,7 +125,7 @@ fn risk_weight(finding: &Finding) -> u64 {
 /// `changed` are marked so that a report can single them out.
 ///
 /// Fails before reading when the selection holds more than `MAX_LINES` code lines, and
-/// on a read error; a file without lexical line classes is skipped.
+/// on a read or lexical classification error.
 pub(crate) fn analyze(
     files: &[FileReport],
     changed: &BTreeSet<&str>,
@@ -141,15 +150,21 @@ pub(crate) fn analyze(
         progress.update(i, programs.len(), "files", "");
         let mut text = Vec::new();
         read(file, &mut text)?;
-        let Ok(classes) = ccm_scan::line_classes(&text, file.language) else {
-            continue;
-        };
+        let classes = ccm_scan::line_classes(&text, file.language)?;
         let code: Vec<bool> = classes
             .iter()
             .map(|c| *c == ccm_scan::LineClass::Code)
             .collect();
-        let mut findings = ccm_signals::scan(&text, file.language.name(), &code, &options);
-        let room = MAX_SIGNALS - kept;
+        // Probe one past the bound to distinguish a full result from lost findings.
+        let room = (MAX_SIGNALS - kept).min(options.max_findings);
+        let probe = ccm_signals::Options {
+            max_findings: room + 1,
+            ..options
+        };
+        let mut findings = ccm_signals::scan(&text, file.language.name(), &code, &probe);
+        truncated |= text
+            .split(|&b| b == b'\n')
+            .any(|line| line.strip_suffix(b"\r").unwrap_or(line).len() > options.max_line_bytes);
         if findings.len() > room {
             findings.truncate(room);
             truncated = true;
@@ -332,6 +347,9 @@ pub(crate) fn render_terminal(analysis: &Analysis, out: &mut String) {
     match &analysis.quality {
         None => {}
         Some(Ok(q)) => {
+            if analysis.incomplete() {
+                out.push_str("  Partial coverage (clone or signal limit reached)\n");
+            }
             let duplicated: usize = q.clones.duplicated.iter().sum();
             let mut by = [0usize; 4];
             for f in q.files.iter().flat_map(|f| &f.findings) {

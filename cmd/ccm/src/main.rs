@@ -122,7 +122,7 @@ fn run(words: Vec<String>) -> Result<u8, Error> {
     } else if bundle
         .analysis
         .as_ref()
-        .is_some_and(|a| matches!(a.quality, Some(Err(_))))
+        .is_some_and(quality::Analysis::incomplete)
     {
         4
     } else {

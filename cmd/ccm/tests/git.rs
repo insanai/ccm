@@ -258,6 +258,12 @@ fn evolution_quality_and_html_report() {
     assert!(text.contains(r#""policy":"evidence-v1""#), "{text}");
     assert!(text.contains(r#"[["parser.rs","#), "{text}");
 
+    let plain = String::from_utf8(r.diff(&["HEAD~", "HEAD"]).stdout).unwrap();
+    let (envelope, baseline) = text.split_once("\"baseline\":").unwrap();
+    assert!(envelope.contains("\"attention\":") && envelope.contains("\"quality\":"));
+    assert_eq!(baseline, plain.split_once("\"baseline\":").unwrap().1);
+    assert!(!baseline.contains("\"attention\":"));
+
     let summary = r.diff(&["HEAD~", "HEAD", "--evolution", "10", "--html"]);
     let page = String::from_utf8(summary.stdout).unwrap();
     assert_eq!(summary.status.code(), Some(0));

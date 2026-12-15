@@ -946,3 +946,23 @@ fn model_errors_show_the_source_line_with_an_aligned_caret() {
     assert_eq!(lines[excerpt + 1], "    ^", "{stderr}");
     assert!(stderr.contains("Hint: "));
 }
+
+#[test]
+fn quality_reports_lost_coverage_and_rejects_unsupported_formats() {
+    let f = Fixture::new();
+    for (count, status) in [(200, 0), (201, 4)] {
+        f.write("x.rs", &"unsafe {}\n".repeat(count));
+        let output = f.run(&["--quality", "--json"]);
+        assert_eq!(output.status.code(), Some(status));
+        let json = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(json.contains("\"signals_truncated\":true"), status == 4);
+    }
+    f.write("x.rs", &"x".repeat(4097));
+    assert_eq!(f.run(&["--quality"]).status.code(), Some(4));
+    for format in ["csv", "ndjson"] {
+        assert_eq!(
+            f.run(&["--quality", "--format", format]).status.code(),
+            Some(1)
+        );
+    }
+}
