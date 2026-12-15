@@ -162,7 +162,7 @@ impl Walker<'_> {
     fn policy(
         &mut self,
         path: &Path,
-        header: impl Fn(&Path) -> Result<Vec<u8>, Error>,
+        header: impl FnOnce(&Path) -> Result<Vec<u8>, Error>,
     ) -> Result<Option<Language>, Error> {
         let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("");
         if self
@@ -208,7 +208,7 @@ impl Walker<'_> {
         &self,
         path: &Path,
         extension: &str,
-        header: impl Fn(&Path) -> Result<Vec<u8>, Error>,
+        header: impl FnOnce(&Path) -> Result<Vec<u8>, Error>,
     ) -> Result<Option<Language>, Error> {
         if let Some((_, language)) = self
             .options

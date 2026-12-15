@@ -49,11 +49,19 @@ pub fn measure_tree(
         if mode != 0o100644 && mode != 0o100755 {
             continue;
         }
-        let bytes = read(name, options.max_file_bytes)?;
-        let Some(language) =
-            walker.policy(path, |_| Ok(bytes[..bytes.len().min(4096)].to_vec()))?
+        let mut loaded = None;
+        let Some(language) = walker.policy(path, |_| {
+            let bytes = read(name, options.max_file_bytes)?;
+            let header = bytes[..bytes.len().min(4096)].to_vec();
+            loaded = Some(bytes);
+            Ok(header)
+        })?
         else {
             continue;
+        };
+        let bytes = match loaded {
+            Some(bytes) => bytes,
+            None => read(name, options.max_file_bytes.min(remaining))?,
         };
         remaining = remaining
             .checked_sub(bytes.len() as u64)
