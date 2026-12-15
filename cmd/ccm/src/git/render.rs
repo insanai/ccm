@@ -1,0 +1,215 @@
+use super::*;
+use text::{json as quote, terminal as escape};
+
+pub(super) fn path(name: &str) -> String {
+    if let Some(bytes) = name.strip_prefix("@hex:") {
+        format!(r#"{{"hex":"{bytes}"}}"#)
+    } else {
+        quote(name)
+    }
+}
+
+pub(super) fn details(out: &mut Buffer, c: &Comparison, json: bool) {
+    let left = quote(&c.left.identity);
+    let right = quote(&c.right.identity);
+    let commit = |s: &ccm_git::Snapshot| {
+        s.commit
+            .map_or_else(|| "null".to_owned(), |id| quote(&id.to_string()))
+    };
+    let unavailable = c.details.iter().filter(|d| d.kind == "edit-limit").count();
+    let status = if unavailable == 0 {
+        "complete"
+    } else {
+        "partial"
+    };
+    if json {
+        let _ = write!(
+            out,
+            concat!(
+                r#"{{"schema":"git-analysis-v1","object_format":{},"left":{},"right":{},"#,
+                r#""left_commit":{},"right_commit":{},"#,
+                r#""selection":"governed-v1","exclude_sha256":"{}","#,
+                r#""diff":{{"policy":"myers-lf-v1","#,
+                r#""context":3,"max_distance":{},"status":"{}","unavailable":{},"files":["#
+            ),
+            quote(&c.format),
+            left,
+            right,
+            commit(&c.left),
+            commit(&c.right),
+            c.exclude,
+            ccm_git::MAX_DISTANCE,
+            status,
+            unavailable
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            "Git {} {} .. {} ({status})",
+            c.format, c.left.identity, c.right.identity
+        );
+    }
+    for (i, d) in c.details.iter().enumerate() {
+        if out.failed() {
+            break;
+        }
+        if json {
+            if i > 0 {
+                out.push(',')
+            }
+            let _ = write!(
+                out,
+                concat!(
+                    r#"{{"path":{},"kind":"{}","modes":["{:06o}","{:06o}"],"#,
+                    r#""renamed_from":{},"lines":{:?},"lfs":{},"hunks":{:?},"#,
+                    r#""code_comment_blank":{:?},"edits":["#
+                ),
+                path(&d.name),
+                d.kind,
+                d.old,
+                d.new,
+                d.from.as_deref().map_or("null".into(), path),
+                d.lines,
+                d.lfs,
+                d.hunks,
+                d.classes
+            );
+        } else {
+            let from = d
+                .from
+                .as_deref()
+                .map_or(String::new(), |s| format!(" from {}", escape(s)));
+            let _ = writeln!(
+                out,
+                "  {} {}{from}  {:06o} .. {:06o}  {} .. {} lines",
+                d.kind,
+                escape(&d.name),
+                d.old,
+                d.new,
+                d.lines[0],
+                d.lines[1]
+            );
+        }
+        ranges(out, d, json);
+        if json {
+            out.push_str("]}");
+        }
+    }
+    if json {
+        out.push_str("]}");
+    }
+}
+
+pub(super) fn history(out: &mut Buffer, h: &ccm_git::History, json: bool) {
+    let status = if h.problem.is_some() {
+        "partial"
+    } else {
+        "complete"
+    };
+    if json {
+        let _ = write!(
+            out,
+            concat!(
+                r#"{{"status":"{}","code":{},"population":"tracked-first-parent","#,
+                r#""window":{{"commits":{},"merges":{},"over_bound":{}}},"pairs":["#
+            ),
+            status,
+            h.problem.map_or("null".into(), quote),
+            h.commits,
+            h.merges,
+            h.over_bound
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            "History {status}  {} commits, {} merges  {}",
+            h.commits,
+            h.merges,
+            h.problem.unwrap_or("")
+        );
+    }
+    for (i, ((a, b), joint)) in h.pairs.iter().enumerate() {
+        if out.failed() {
+            break;
+        }
+        let (na, nb) = (h.counts[a], h.counts[b]);
+        if json {
+            if i != 0 {
+                out.push(',')
+            }
+            let _ = write!(
+                out,
+                concat!(
+                    r#"{{"source":{},"target":{},"joint":{},"#,
+                    r#""source_commits":{},"target_commits":{}}}"#
+                ),
+                path(a),
+                path(b),
+                joint,
+                na,
+                nb
+            );
+        } else {
+            let _ = writeln!(
+                out,
+                "  {} ({na})  {} ({nb})  together {joint}",
+                escape(a),
+                escape(b)
+            );
+        }
+    }
+    if json {
+        out.push_str("]}");
+    }
+}
+
+fn ranges(out: &mut Buffer, d: &ccm_git::Delta, json: bool) {
+    if !json && !d.hunks.is_empty() {
+        let _ = writeln!(
+            out,
+            "    code/comment/blank  -{:?} +{:?}",
+            d.classes[0], d.classes[1]
+        );
+        for &[a, b, c, e] in &d.hunks {
+            let _ = writeln!(
+                out,
+                "    @@ -{},{} +{},{} @@",
+                a + usize::from(b > a),
+                b - a,
+                c + usize::from(e > c),
+                e - c
+            );
+        }
+    }
+    for (index, edit) in d.edits.iter().enumerate() {
+        if json {
+            if index != 0 {
+                out.push(',')
+            }
+            let _ = write!(
+                out,
+                concat!(
+                    r#"{{"before":[{},{}],"after":[{},{}],"#,
+                    r#""removed":{},"added":{},"left_line":{},"right_line":{}}}"#
+                ),
+                edit.before.start,
+                edit.before.end,
+                edit.after.start,
+                edit.after.end,
+                edit.old.len(),
+                edit.new.len(),
+                edit.old.start,
+                edit.new.start
+            );
+        } else {
+            let _ = writeln!(
+                out,
+                "    -{},{} +{},{}",
+                edit.old.start + usize::from(!edit.old.is_empty()),
+                edit.old.len(),
+                edit.new.start + usize::from(!edit.new.is_empty()),
+                edit.new.len()
+            );
+        }
+    }
+}

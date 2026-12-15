@@ -74,12 +74,29 @@ impl Default for Args {
 }
 
 pub(crate) fn parse(arguments: impl Iterator<Item = String>) -> Result<Args, Error> {
+    parse_for(
+        arguments,
+        #[cfg(feature = "git")]
+        None,
+    )
+}
+
+pub(crate) fn parse_for(
+    arguments: impl Iterator<Item = String>,
+    #[cfg(feature = "git")] mut diff: Option<&mut crate::git::Options>,
+) -> Result<Args, Error> {
     let mut args = Args::default();
     let mut words = normalize(arguments).into_iter();
     while let Some(word) = words.next() {
         if word == "--" {
             args.paths.extend(words.map(PathBuf::from));
             break;
+        }
+        #[cfg(feature = "git")]
+        if let Some(opts) = diff.as_deref_mut()
+            && opts.parse(&word, &mut words)?
+        {
+            continue;
         }
         match word.as_str() {
             "--help" | "-h" => args.help = true,
@@ -142,6 +159,10 @@ pub(crate) fn parse(arguments: impl Iterator<Item = String>) -> Result<Args, Err
             }
             _ => args.paths.push(word.into()),
         }
+    }
+    #[cfg(feature = "git")]
+    if let Some(diff) = diff {
+        diff.revisions = std::mem::take(&mut args.paths);
     }
     validate(&mut args)?;
     Ok(args)
@@ -251,7 +272,7 @@ pub(crate) fn number<T: std::str::FromStr>(
         .map_err(|_| usage(format!("Invalid number for {flag}")))
 }
 
-fn usage(message: impl Into<String>) -> Error {
+pub(crate) fn usage(message: impl Into<String>) -> Error {
     Error::new(
         "arguments",
         message,
@@ -263,6 +284,20 @@ pub(crate) const HELP: &str = "\
 CCM - source, change, and acceptance intelligence
 
 Usage: ccm [OPTIONS] [PATH ...]
+
+Optional commands:
+  ccm diff LEFT RIGHT       Compare stored Git trees (git feature)
+  ccm diff LEFT...RIGHT     Compare from the unique merge base
+  ccm diff --staged         Compare HEAD with the captured index
+  --history N               Inspect 1..10000 first-parent commits on the left
+  --semantic                Retrieve related code with the semantic feature
+  --embedding-model NAME    Choose an installed encoder (default embeddinggemma-2)
+  --dimension 256|768       Choose vector width (default 768)
+  --asymmetric              Use the experimental code retrieval query prefix
+  --test-path PREFIX        Restrict candidates to a test subtree (repeatable)
+  --no-cache                Bypass the vector cache
+  ccm model install embeddinggemma-2    Install verified weights and tokenizer
+  Use ccm -- diff or ccm -- model to scan a directory with a reserved name.
 
 Reports:
   --technical               Show per-file counts and dependency explanations

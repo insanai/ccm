@@ -6,6 +6,8 @@ mod delimited;
 mod diagnostic;
 mod economics;
 mod estimate;
+#[cfg(feature = "git")]
+mod git;
 mod html;
 mod inventory;
 mod json;
@@ -70,6 +72,14 @@ fn main() -> std::process::ExitCode {
 }
 
 fn run(words: Vec<String>) -> Result<u8, Error> {
+    match words.first().map(String::as_str) {
+        Some("model") => return install(&words[1..]),
+        #[cfg(feature = "git")]
+        Some("diff") => return git::run(words.into_iter().skip(1)),
+        #[cfg(not(feature = "git"))]
+        Some("diff") => return Err(capability("git")),
+        _ => {}
+    }
     let args = args::parse(words.into_iter())?;
     if args.help {
         output::write(&args, args::HELP)?;
@@ -103,11 +113,7 @@ fn run(words: Vec<String>) -> Result<u8, Error> {
     output::write(&args, &output)?;
     Ok(if !bundle.current.complete {
         2
-    } else if args.fail_on_pending
-        && bundle.change.as_ref().is_some_and(|c| {
-            !c.pending.is_empty() || c.behavior.as_ref().is_some_and(|b| !b.consistent)
-        })
-    {
+    } else if pending(&args, &bundle) {
         3
     } else {
         0
@@ -128,6 +134,15 @@ fn measure(args: &Args) -> Result<Bundle, Error> {
         .as_ref()
         .map(|before| compare_reports(before, &current, &args.scan))
         .transpose()?;
+    evaluate(args, current, baseline, changes)
+}
+
+fn evaluate(
+    args: &Args,
+    current: Report,
+    baseline: Option<Report>,
+    changes: Option<Vec<FileChange>>,
+) -> Result<Bundle, Error> {
     let model = args
         .model
         .as_ref()
@@ -246,4 +261,36 @@ fn seeds(
     seeds.sort_unstable();
     seeds.dedup();
     Ok(seeds)
+}
+
+fn pending(args: &Args, bundle: &Bundle) -> bool {
+    args.fail_on_pending
+        && bundle.change.as_ref().is_some_and(|c| {
+            !c.pending.is_empty() || c.behavior.as_ref().is_some_and(|b| !b.consistent)
+        })
+}
+
+#[cfg(any(not(feature = "git"), not(feature = "semantic")))]
+fn capability(name: &str) -> Error {
+    Error::new(
+        "feature-disabled",
+        format!("This build lacks the {name} feature"),
+        "Build CCM with the requested Cargo feature.",
+    )
+}
+
+#[cfg(not(feature = "semantic"))]
+fn install(_: &[String]) -> Result<u8, Error> {
+    Err(capability("semantic"))
+}
+
+#[cfg(feature = "semantic")]
+fn install(words: &[String]) -> Result<u8, Error> {
+    if words != ["install", ccm_embed::MODEL] {
+        return Err(args::usage("Expected ccm model install embeddinggemma-2"));
+    }
+    eprintln!("{} {}", ccm_embed::MODEL, ccm_embed::LICENSE);
+    let path = ccm_embed::install(&words[1])?;
+    eprintln!("Installed {}", path.display());
+    Ok(0)
 }

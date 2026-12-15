@@ -193,9 +193,13 @@ dependencies = [
 name = "ccm"
 version = "1.0.0-beta.3"
 dependencies = [
+ "ccm-candle",
  "ccm-core",
+ "ccm-embed",
+ "ccm-git",
  "ccm-project",
  "ccm-scan",
+ "ccm-semantic",
 ]
 
 [[package]]

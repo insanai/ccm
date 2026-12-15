@@ -46,7 +46,8 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.100.0 --profile minimal
-      - run: cargo +1.100.0 check --workspace --all-targets --locked
+      - run: cargo +1.100.0 check --workspace --all-targets --all-features --locked
+      - run: cargo +1.100.0 test --workspace --all-features --locked
   freebsd:
     name: Test FreeBSD 15.1
     runs-on: ubuntu-24.04
