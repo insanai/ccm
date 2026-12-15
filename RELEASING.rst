@@ -2,7 +2,7 @@ Releasing CCM
 ==============
 
 We release one workspace version and identify it with a matching ``v`` tag.
-We publish release candidates as GitHub prereleases and keep the Latest channel unchanged.
+We published ``v1.0.0-rc.1`` as a regular GitHub release and marked it Latest for Homebrew.
 The package license remains LGPL-3.0-or-later.
 
 Release inputs
@@ -58,7 +58,8 @@ An ordinary ``workflow_dispatch`` builds and checks the same artifacts without p
 Its optional ``tag`` input rebuilds and publishes an existing tag with the current workflow, which lets us recover a packaging failure without moving that tag.
 Every checkout and build manifest still identifies the original tagged source.
 A tag push publishes with ``gh release create --verify-tag`` only after every required build passes.
-We use ``--prerelease --latest=false`` for versions with a prerelease suffix and ``--latest`` for final versions.
+The workflow initially marks suffixed versions as prereleases.
+For RC.1 we ran ``gh release edit v1.0.0-rc.1 --prerelease=false --latest`` to promote the existing release without changing its tag or assets.
 The publishing job receives repository write permission; the build jobs receive read permission.
 
 The separate Pages workflow installs the same checksum-pinned Guidedog release and runs ``guidedog ssg build docs --out docs/_build/site``.

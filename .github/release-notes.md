@@ -55,6 +55,6 @@ Choose static Linux x86-64 or ARM64, Windows x86-64, macOS Intel or Apple Silico
 The macOS executables are unsigned.
 Verify the archive or PDF book with `SHA256SUMS`.
 Each archive includes a build record and license notices.
-This candidate is a prerelease and does not update the Homebrew Latest channel.
+This version is a regular GitHub release. The [CCM Homebrew tap](https://github.com/insanai/homebrew-ccm) follows the Latest release.
 
 [Book and website](https://insanai.github.io/ccm/) | [Tagged source](https://github.com/insanai/ccm/tree/v1.0.0-rc.1) | [Changelog](https://github.com/insanai/ccm/blob/v1.0.0-rc.1/CHANGELOG.rst)

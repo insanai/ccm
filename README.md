@@ -109,7 +109,7 @@ brew install insanai/ccm/ccm
 ccm .
 ```
 
-The tap follows the GitHub Latest channel, which excludes this release candidate, and installs the matching x86-64 or ARM64 binary after verifying its SHA-256 checksum.
+The tap follows the GitHub Latest channel and installs the matching x86-64 or ARM64 binary after verifying its SHA-256 checksum.
 An automated workflow checks for new releases every hour and can also be triggered on demand.
 
 We can also download prebuilt archives and the PDF book directly from [Release 1.0.0-rc.1](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1).

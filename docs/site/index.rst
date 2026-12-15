@@ -182,8 +182,7 @@ Build it. Try a real tree.
 `Download a native executable <https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1>`_ or build from source.
 The release candidate includes six platform archives, checksums, source provenance, and the PDF book.
 
-For RC.1 we use the direct download above.
-On macOS and Linux we can install the separate GitHub Latest release through the `CCM Homebrew tap <https://github.com/insanai/homebrew-ccm>`_.
+On macOS and Linux we can also install RC.1 through the `CCM Homebrew tap <https://github.com/insanai/homebrew-ccm>`_.
 
 .. code-block:: sh
 
