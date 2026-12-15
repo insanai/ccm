@@ -186,15 +186,35 @@ fn staged_conflict_and_edit_limit() {
     assert_eq!(r.diff(&["--staged"]).status.code(), Some(1));
 }
 
+/// Runs Git with `input` on standard input and returns its standard output.
+fn git_with_input(dir: &std::path::Path, words: &[&str], input: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new("git")
+        .current_dir(dir)
+        .args(words)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    out.stdout
+}
+
 #[cfg(unix)]
 #[test]
 fn byte_names_keep_their_extension_and_cannot_alias_literal_tags() {
-    use std::os::unix::ffi::OsStrExt;
     let r = Repo::new("sha1");
-    let path = std::ffi::OsStr::from_bytes(b"\xff.rs");
-    fs::write(r.0.join(path), "let x = 1;").unwrap();
+    // APFS refuses a name that is not UTF-8, so we stage the entry without a working file.
+    let blob = git_with_input(&r.0, &["hash-object", "-w", "--stdin"], b"let x = 1;");
+    let mut entry = b"100644 ".to_vec();
+    entry.extend_from_slice(blob.trim_ascii());
+    entry.extend_from_slice(b"\t\xff.rs\n");
+    git_with_input(&r.0, &["update-index", "--add", "--index-info"], &entry);
     fs::write(r.0.join("@ccm-hex-ff2e7273.rs"), "let y = 2;").unwrap();
-    r.git(&["add", "."]);
+    r.git(&["add", "@ccm-hex-ff2e7273.rs"]);
     let out = r.diff(&["--staged"]);
     assert!(out.status.success());
     let text = String::from_utf8(out.stdout).unwrap();
