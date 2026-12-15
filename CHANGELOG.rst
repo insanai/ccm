@@ -11,6 +11,15 @@ The first arguments ``diff`` and ``model`` now name commands in every build.
 We scan directories with these names using ``ccm -- diff`` and ``ccm -- model``.
 A partial or failed optional analysis returns 4 unless pending checks require 3.
 
+We added code evolution, duplication, risk signals and evidence fusion, as CMD 0014 specifies.
+``--quality`` reports exact clones and lexical risk signals in program files and ranks files for review.
+``ccm diff --evolution N`` measures churn, short-lived and restored lines, and reversed renames over first-parent history.
+The review ranking fuses every analysis that ran, including change size, co-change history and semantic near-duplicates.
+Lean proofs show that the fusion ignores channel order and absent analyses, stays bounded and never lowers a file for more evidence.
+``ccm diff`` now writes HTML as well.
+``--html`` is now a summary report; ``--html --technical`` shows every table, the file explorer and the appendix.
+A slow optional analysis, such as the first embedding of a tree, draws a progress line on a terminal after one second.
+
 Validation on macOS and Linux led to these corrections.
 Model and cache storage now refuse symbolic links only inside the CCM directory, so a linked home, data directory or temporary directory works; macOS links ``/var`` to ``/private/var``.
 A failed model download reports curl's error and aborts a stalled transfer instead of a slow one.
