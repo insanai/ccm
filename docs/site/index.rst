@@ -182,7 +182,8 @@ Build it. Try a real tree.
 `Download a native executable <https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1>`_ or build from source.
 The release candidate includes six platform archives, checksums, source provenance, and the PDF book.
 
-On macOS and Linux we can install the matching archive through the `CCM Homebrew tap <https://github.com/insanai/homebrew-ccm>`_.
+For RC.1 we use the direct download above.
+On macOS and Linux we can install the separate GitHub Latest release through the `CCM Homebrew tap <https://github.com/insanai/homebrew-ccm>`_.
 
 .. code-block:: sh
 
@@ -196,8 +197,8 @@ For a source build:
 
    git clone https://github.com/insanai/ccm.git
    cd ccm
-   cargo build --release
-   cargo install --path cmd/ccm --offline
+   cargo build --release --locked
+   cargo install --path cmd/ccm --locked
    ccm .
    ccm . --html -o report.html
    ccm . --json -o report.json
@@ -211,6 +212,8 @@ The release archives leave both features off.
 
    cargo build --release --locked --features git,semantic
    target/release/ccm diff main...HEAD --history 100
+   target/release/ccm model install embeddinggemma-2
+   target/release/ccm diff main...HEAD --semantic --test-path tests --json
 
 Every build accepts ``--quality``, which finds duplicated code and lexical risk signals and ranks files for review.
 In a Git comparison, ``--evolution N`` adds churn, rework and renames that were later reversed, and the ranking fuses them with the other analyses.

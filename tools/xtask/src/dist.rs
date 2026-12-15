@@ -44,7 +44,13 @@ pub(super) fn run(arguments: &[String]) -> Result<(), String> {
     let stage = output.join("staging").join(package);
     std::fs::create_dir_all(&stage).map_err(error)?;
     std::fs::copy(&binary, stage.join(executable)).map_err(error)?;
-    for file in ["README.rst", "COPYING", "COPYING.LESSER", "NOTICE"] {
+    for file in [
+        "README.md",
+        "README.rst",
+        "COPYING",
+        "COPYING.LESSER",
+        "NOTICE",
+    ] {
         std::fs::copy(root.join(file), stage.join(file)).map_err(error)?;
     }
     std::fs::copy(

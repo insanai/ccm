@@ -77,7 +77,7 @@ On macOS and Linux, the quickest way to install CCM is through the `CCM Homebrew
    brew install insanai/ccm/ccm
    ccm .
 
-The tap tracks published releases (including prereleases) and installs the matching x86-64 or ARM64 binary after verifying its SHA-256 checksum.
+The tap follows the GitHub Latest channel, which excludes this release candidate, and installs the matching x86-64 or ARM64 binary after verifying its SHA-256 checksum.
 An automated workflow checks for new releases every hour and can also be triggered on demand.
 
 We can also download prebuilt archives and the PDF book directly from `Release 1.0.0-rc.1 <https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1>`_.
@@ -144,6 +144,22 @@ Color output is automatic on supported terminals, can be disabled by setting a n
 Running ``ccm --help`` lists all file selection, reporting, cost override, and resource limit options.
 Rather than silently guessing or inventing numbers, CCM explicitly reports unknown file types and any files skipped due to configured limits.
 
+Review a change in RC.1
+-----------------------
+
+We can open a review with the files that share the most duplicated code or carry the strongest lexical risk signals.
+The summary explains why each file ranks highly.
+The technical report lets us inspect the evidence in detail.
+
+.. code-block:: sh
+
+   ccm . --quality --html -o review.html
+   ccm . --quality --html --technical -o detail.html
+
+With the Git feature we can add the history of churn, rework and reversed renames to the same review.
+The ranking helps us decide where to look first.
+Only declared dependencies and verification evidence determine which checks remain open.
+
 Git comparisons and local retrieval
 -----------------------------------
 
@@ -156,7 +172,7 @@ Release archives leave both features off.
    cargo build --locked --release --features git,semantic
    target/release/ccm diff HEAD~1 HEAD --json
    target/release/ccm diff --staged
-   target/release/ccm diff main...HEAD --history 100
+   target/release/ccm diff main...HEAD --history 100 --evolution 100 --quality --html -o change.html
    target/release/ccm model install embeddinggemma-2
    target/release/ccm diff main...HEAD --semantic --test-path tests --json
 
@@ -166,7 +182,7 @@ Only explicit model installation uses curl and downloads about 1.52 GB into the 
 Analysis runs offline.
 We can repeat ``--test-path`` to restrict candidates, choose ``--dimension 256`` or ``768``, try ``--asymmetric`` queries or disable the vector cache with ``--no-cache``.
 
-The terminal and JSON reports keep suggestions separate from verification and cost.
+The terminal, JSON and HTML reports keep suggestions separate from verification and cost.
 Status 4 signals partial or failed optional analysis, including unavailable edits.
 Pending checks with ``--fail-on-pending`` take precedence and return 3.
 We use ``ccm -- diff`` or ``ccm -- model`` to scan a directory with a reserved name.
@@ -232,7 +248,7 @@ Our release workflows build with Rust 1.100.0 and continuously test the minimum 
    cd ccm
    cargo build --release --locked -p ccm
    ./target/release/ccm .
-   cargo install --path cmd/ccm --locked --offline
+   cargo install --path cmd/ccm --locked
 
 The workspace separates pure calculation from file-system scanning and CLI formatting:
 

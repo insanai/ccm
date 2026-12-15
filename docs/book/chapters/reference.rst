@@ -32,6 +32,12 @@ The supported surfaces
    * - Development assets
      - Rust SVG generator, custom Typst cover, Guidedog publication, and actual-report screenshots.
 
+We use terminal, JSON or HTML for ``--quality``.
+In Git JSON the ``quality`` and ``attention`` sections sit beside ``baseline``.
+The baseline retains the ordinary comparison schema when optional analyses run.
+A partial signal scan may miss findings after 4,096 bytes of a line, 200 findings in a file or 5,000 findings overall.
+We check the section status before interpreting an empty list.
+
 The report identifies lexical-v5 as its aggregate count policy.
 A file also identifies its own language-policy tier.
 The current finite model is author-declared; ``semantic_guarantee`` remains unavailable.

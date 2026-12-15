@@ -472,8 +472,10 @@ We use a separate versioned ``git-analysis-v1`` envelope in JSON.
 It contains resolved tree identities, selection and diff policy versions, the baseline, and optional history and retrieval sections.
 The baseline is the comparison report that ``--compare`` produces for equivalent directory snapshots, embedded unchanged.
 ``--compare`` remains the command for directories.
-The first release renders the envelope in JSON and the terminal.
-HTML, CSV and NDJSON reject ``--history`` and ``--semantic`` with a diagnostic until we specify them.
+We render Git comparisons in JSON, the terminal and standalone HTML.
+CMD 0014 adds the HTML summary and technical views, including a bounded selection of co-change pairs.
+CSV and NDJSON remain directory report formats.
+Optional quality and attention results sit beside the JSON baseline and never enter it.
 Each section states its status, coverage counts, limits reached and diagnostic codes.
 History records the window and pair counts.
 Retrieval records the embedding space, role templates, dimension, source and target spans and similarity.
@@ -607,7 +609,7 @@ With Lean 4.19.0, GuideDog and Cargo on PATH we run the following command from t
 
    $ cargo xtask cmd13
 
-The task regenerates both SVG files, checks ``docs/cmd/proofs/GitAnalysis.lean`` with warnings treated as errors, validates the registry and builds HTML and PDF.
+The task regenerates both SVG files, checks ``GitAnalysis.lean`` and ``Evidence.lean`` in ``docs/cmd/proofs`` with warnings treated as errors, validates the registry and builds HTML and PDF.
 The checked-in figures keep ordinary documentation builds independent of Lean.
 The Lean file uses the standard library.
 

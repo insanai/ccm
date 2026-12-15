@@ -231,7 +231,7 @@ Security and operational considerations
 All analyses run locally on the selected files and stored objects.
 Secret rules never copy matched text into a report.
 Repository names enter the HTML data island with ``<`` escaped, so a crafted name cannot end the script element.
-Every analysis has an explicit bound: 5,000,000 indexed code lines for duplication, 200 findings per file and 5,000 per report for signals, 256 MiB of blobs and 10,000 commits for evolution.
+Every analysis has an explicit bound: 5,000,000 indexed code lines for duplication, 4,096 bytes per signal scan line, 200 findings per file and 5,000 per report for signals, 256 MiB of blobs and 10,000 commits for evolution.
 A bound ends the analysis with a diagnostic or a partial result; it never truncates silently.
 
 The HTML page for a Git comparison omits edit byte ranges and keeps the 1,000 strongest co-change pairs; the page states both totals and the JSON report lists everything.
@@ -242,7 +242,8 @@ Backwards compatibility
 
 ``--html`` without ``--technical`` now omits the file explorer, the comparison table and the appendix.
 Readers who relied on them add ``--technical``.
-JSON reports change only when ``--quality`` or ``--evolution`` is given.
+Directory JSON gains review fields with ``--quality``.
+Git JSON keeps review fields outside the baseline, including the size ranking available without optional channels.
 Directory and Git snapshot counts are byte-identical to the previous release on the Linux, FreeBSD and Chromium corpora.
 
 Acceptance criteria and implementation status

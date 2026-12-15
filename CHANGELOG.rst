@@ -28,7 +28,10 @@ The vector cache removes temporary files abandoned by a crashed run.
 A file added or removed whole receives its edit script at any size, so a large new file no longer makes a comparison partial.
 A tree entry with the legacy mode ``100664`` counts as a regular file, as in a checkout.
 A mode-only change on a selected file appears as metadata instead of an unselected path.
-Counts are unchanged; the count policy is still lexical-v5.
+The Git JSON envelope now keeps quality and attention outside the baseline.
+Quality scans report partial coverage when a line or finding limit hides evidence.
+We reject unsupported quality output formats before scanning.
+Counts are unchanged under lexical-v5.
 
 1.0.0-beta.3 - 2026-10-26
 -------------------------
