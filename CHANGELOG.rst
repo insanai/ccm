@@ -5,11 +5,20 @@ Unreleased
 ----------
 
 We require Rust 1.100.
-We added optional native Git comparisons and local EmbeddingGemma 2 retrieval.
+We added optional native Git comparisons and local EmbeddingGemma 2 retrieval, as CMD 0013 specifies.
 The default executable includes neither adapter.
 The first arguments ``diff`` and ``model`` now name commands in every build.
 We scan directories with these names using ``ccm -- diff`` and ``ccm -- model``.
 A partial or failed optional analysis returns 4 unless pending checks require 3.
+
+Validation on macOS and Linux led to these corrections.
+Model and cache storage now refuse symbolic links only inside the CCM directory, so a linked home, data directory or temporary directory works; macOS links ``/var`` to ``/private/var``.
+A failed model download reports curl's error and aborts a stalled transfer instead of a slow one.
+The vector cache removes temporary files abandoned by a crashed run.
+A file added or removed whole receives its edit script at any size, so a large new file no longer makes a comparison partial.
+A tree entry with the legacy mode ``100664`` counts as a regular file, as in a checkout.
+A mode-only change on a selected file appears as metadata instead of an unselected path.
+Counts are unchanged; the count policy is still lexical-v5.
 
 1.0.0-beta.3 - 2026-10-26
 -------------------------
