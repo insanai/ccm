@@ -34,7 +34,8 @@ We faced that question while fixing a bug in CCM.
 
 When we compare two versions of a file, CCM looks for lines they have in common.
 This search can be expensive, so CCM limits it to 1,024 edits per file.
-Each line added or removed counts as one edit.
+The limit counts lines added and removed, regardless of how many lines the file contains.
+Changing one line in a 2,000-line file costs just two edits, one deletion and one insertion.
 
 CCM used to apply that limit even when we added a new file.
 Adding a file with 1,100 lines counted as 1,100 edits.

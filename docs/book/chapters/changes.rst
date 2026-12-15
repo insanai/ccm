@@ -53,7 +53,8 @@ We faced that question while fixing a bug in CCM.
 
 When we compare two versions of a file, CCM looks for lines they have in common.
 This search can be expensive, so CCM limits it to 1,024 edits per file.
-Each line added or removed counts as one edit.
+The limit counts lines added and removed, regardless of how many lines the file contains.
+Changing one line in a 2,000-line file costs just two edits, one deletion and one insertion.
 
 CCM used to apply that limit even when we added a new file.
 Adding a file with 1,100 lines counted as 1,100 edits.
@@ -76,10 +77,33 @@ A search based on which files changed together would have missed this test.
 How CCM counts edits
 ~~~~~~~~~~~~~~~~~~~~
 
-For two versions that both contain text, CCM looks for the fewest line insertions and deletions that explain the change.
-Replacing one line with 1,100 lines of new text takes one deletion and 1,100 insertions.
-That makes 1,101 edits, well above the 1,024 limit.
-In fact, the file grew by 1,099 lines, so CCM knows the change exceeds the limit before it even starts looking for matches.
+We tried three changes with the same final file size.
+
+.. list-table:: What happens when the result has 2,000 lines?
+   :header-rows: 1
+   :widths: 37 31 32
+
+   * - Change
+     - Lines removed and added
+     - Result
+   * - Add a new file
+     - 0 removed, 2,000 added
+     - Complete, no search needed
+   * - Replace a single line
+     - 1 removed, 1 added
+     - Complete, two edits
+   * - Replace every line with unrelated text
+     - 2,000 removed, 2,000 added
+     - Partial, 4,000 edits exceed the limit
+
+Why limit the number of edits?
+For two versions that both contain text, CCM looks for the fewest insertions and deletions that explain the change.
+It saves intermediate results so it can reconstruct which lines changed.
+As the number of edits grows, the search needs more time and memory.
+
+The test in ``git.rs`` uses 1,100 lines simply to cross the 1,024-edit threshold.
+Removing one line and adding 1,100 takes 1,101 edits.
+Even the increase in file length alone, 1,099 lines, exceeds the limit.
 
 If CCM reaches a work or line limit during the comparison, the report still gives the file totals.
 It marks the line edits unavailable and returns exit status 4.
