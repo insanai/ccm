@@ -9,7 +9,7 @@ Build and check
 ----------------
 
 The workspace has no external crate dependencies.
-Rust 1.85 is the minimum supported version; release builds use the toolchain named in ``.github/workflows/release.yml``.
+Rust 1.100 is the minimum supported version; release builds use the toolchain named in ``.github/workflows/release.yml``.
 
 .. code-block:: sh
 

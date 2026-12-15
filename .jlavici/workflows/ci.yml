@@ -49,17 +49,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   minimum-rust:
-    name: Rust 1.85 minimum
+    name: Rust 1.100 minimum
     runs-on: linux-host
     timeout-minutes: 15
     env:
-      RUSTUP_TOOLCHAIN: 1.85.0
+      RUSTUP_TOOLCHAIN: 1.100.0
     steps:
       - uses: actions/checkout@v4
       - name: Verify the minimum toolchain
         run: |
           rustc --version
-          test "$(rustc --version | cut -d ' ' -f 2)" = 1.85.0
+          test "$(rustc --version | cut -d ' ' -f 2)" = 1.100.0
       - name: Check every target on the minimum Rust version
         run: cargo check --workspace --all-targets --locked
   documentation:

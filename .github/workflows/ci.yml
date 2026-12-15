@@ -38,15 +38,15 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo xtask check --soft-width
   minimum-rust:
-    name: Rust 1.85 minimum
+    name: Rust 1.100 minimum
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.85.0 --profile minimal
-      - run: cargo +1.85.0 check --workspace --all-targets --locked
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - run: cargo +1.100.0 check --workspace --all-targets --locked
   freebsd:
     name: Test FreeBSD 15.1
     runs-on: ubuntu-24.04

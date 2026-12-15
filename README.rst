@@ -196,7 +196,7 @@ Automatic semantic dependency extraction from source code, cryptographically sig
 Build and contribute
 ---------------------
 
-Building CCM from source requires Rust 1.85 or later.
+Building CCM from source requires Rust 1.100 or later.
 Our release workflows build with Rust 1.100.0 and continuously test the minimum supported Rust version.
 
 .. code-block:: sh
