@@ -23,13 +23,15 @@ function renderEstimate(model) {
   const attempts = e.expected_attempts;
   const total = d.budget.total;
   const lines = ai.program_lines;
-  section.appendChild(h("div", { class: "metrics" },
-    metric("Total scenario", money(total), "USD, " + fixed(attempts, 2) + " expected attempts",
-      "primary"),
+  const perAttempt = ai.implementation_usd_per_attempt + ai.checks_usd_per_attempt
+    + ai.tools_usd_per_attempt;
+  section.appendChild(metrics(
+    metric("Total scenario", moneyShort(total), moneyNote(total, "USD, " + fixed(attempts, 2)
+      + " expected attempts"), "primary"),
     metric("Priced program lines", num(lines), ai.scope || ""),
     metric("Per program line", lines ? money(total / lines) : "-", "total / priced lines"),
-    metric("AI per attempt", money(ai.implementation_usd_per_attempt + ai.checks_usd_per_attempt
-      + ai.tools_usd_per_attempt), "implementation, checks, tools"),
+    metric("AI per attempt", moneyShort(perAttempt), moneyNote(perAttempt,
+      "implementation, checks, tools")),
     metric("Human hours per attempt", fixed(e.hours_per_attempt, 2),
       "at " + money(a.hourly_cost) + "/hour", "secondary")));
   if (d.budget.partial_scope) {
@@ -213,7 +215,7 @@ function renderChange(model, view) {
     : "No pending checks", pending.length ? "warn" : "ok")));
   section.appendChild(h("p", { class: "callout info" }, h("strong", { text: "Context " }),
     shown(m.context)));
-  section.appendChild(h("div", { class: "metrics" },
+  section.appendChild(metrics(
     metric("Seeds", num(m.seeds.length), "changed artifacts", "secondary"),
     metric("Affected", num(m.affected.length), "of " + plural(m.artifacts.length, "artifact"),
       "primary"),
@@ -468,7 +470,7 @@ function renderComparison(model, view) {
   const kinds = new Map();
   for (const row of c.files) kinds.set(row[1], (kinds.get(row[1]) || 0) + 1);
   const delta = (x, y) => (y - x > 0 ? "+" : "") + num(y - x);
-  section.appendChild(h("div", { class: "metrics" },
+  section.appendChild(metrics(
     metric("Changed files", num(c.files.length), Array.from(kinds).map(([k, n]) => num(n) + " "
       + k).join(", ") || "none", "primary"),
     metric("Files", num(model.files.length), delta(c.baseline_files, model.files.length)
@@ -540,7 +542,7 @@ function renderNotices(model) {
   section.appendChild(sectionHead("Coverage and notices", "What the selection left out, and "
     + "why. An incomplete selection makes every total a lower bound."));
   const s = d.skipped;
-  section.appendChild(h("div", { class: "metrics" },
+  section.appendChild(metrics(
     metric("Notices", num(d.notices.length), "coverage warnings", d.notices.length ? "secondary"
       : ""),
     metric("Unsupported files", num(d.unsupported_files), "no language policy"),

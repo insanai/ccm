@@ -13,7 +13,7 @@ function renderOverview(model, view) {
   section.append(sectionHead("Overview",
     "What was counted. Program lines are code lines of hand-written source files; "
     + "generated files, documentation and data are listed but kept out of that figure.", status));
-  const cards = h("div", { class: "metrics" },
+  section.appendChild(metrics(
     metric("Selected files", num(model.files.length), plural(model.languageRows.length,
       "language"), "primary"),
     metric("Program lines", num(d.lines.program), d.lines.generated_source
@@ -22,10 +22,10 @@ function renderOverview(model, view) {
     metric("Code", num(t.code), percent(t.code, t.lines) + " of lines"),
     metric("Comments", num(t.comments), percent(t.comments, t.lines) + " of lines"),
     metric("Blank", num(t.blank), percent(t.blank, t.lines) + " of lines"),
-    metric("Bytes", bytes(t.bytes), num(t.bytes) + " bytes"));
-  if (d.budget) cards.appendChild(metric("Budget scenario", money(d.budget.total),
-    "planning estimate, USD"));
-  section.appendChild(cards);
+    metric("Bytes", bytes(t.bytes), num(t.bytes) + " bytes"),
+    d.budget ? metric("Budget scenario", moneyShort(d.budget.total),
+      moneyNote(d.budget.total, "planning estimate, USD")) : null));
+  if (t.code > 0) section.appendChild(languageMix(model, view));
   const grid = h("div", { class: "grid2" });
   grid.appendChild(h("div", null, h("h3", { text: "Line composition" }), stack([
     ["Code", t.code, "var(--c-code)"], ["Comments", t.comments, "var(--c-comments)"],
@@ -38,6 +38,31 @@ function renderOverview(model, view) {
   section.appendChild(grid);
   section.appendChild(overviewNotes(model, view));
   return section;
+}
+
+// Code by language: the largest languages in their own colors, the rest folded into
+// one neutral segment. Each legend entry opens the files of its language.
+function languageMix(model, view) {
+  const rows = model.languageRows.filter((row) => row.code > 0)
+    .sort((a, b) => b.code - a.code || a.name.localeCompare(b.name));
+  const shown = rows.filter((row) => model.colors.has(row.name));
+  const rest = rows.slice(shown.length);
+  const parts = shown.map((row) => [row.name, row.code, languageColor(model, row.name)]);
+  if (rest.length) {
+    parts.push([plural(rest.length, "other language"), rest.reduce((sum, row) => sum + row.code,
+      0), "var(--s-other)"]);
+  }
+  const chart = stack(parts, { tall: true });
+  const items = chart.querySelectorAll(".legend li");
+  shown.forEach((row, index) => {
+    const item = items[index];
+    const link = h("button", { class: "link plain", type: "button",
+      title: "List the " + row.name + " files",
+      onclick: () => view.files({ language: row.name }) });
+    while (item.firstChild) link.appendChild(item.firstChild);
+    item.appendChild(link);
+  });
+  return h("div", { class: "mix" }, h("h3", { text: "Code by language" }), chart);
 }
 
 function overviewNotes(model, view) {
@@ -92,8 +117,10 @@ function renderLanguages(model, view) {
   section.appendChild(h("div", { class: "toolbar" }, toggle));
   const columns = [
     { key: "name", label: "Language", value: (r) => r.name, cell: (r) => r.group ? r.name
-      : h("button", { class: "link", type: "button", text: r.name,
-        onclick: () => view.files({ language: r.name }) }) },
+      : h("span", { class: "named" }, h("span", { class: "swatch", "aria-hidden": "true",
+        style: "background:" + languageColor(model, r.name) }),
+      h("button", { class: "link", type: "button", text: r.name,
+        onclick: () => view.files({ language: r.name }) })) },
     { key: "files", label: "Files", num: true, value: (r) => r.files },
     { key: "code", label: "Code", num: true, value: (r) => r.code },
     { key: "comments", label: "Comments", num: true, value: (r) => r.comments, narrow: true },
@@ -121,7 +148,8 @@ function renderLanguages(model, view) {
   }, Object.assign(emptyTotals(), { name: "All languages", kind: "source", group: true }));
   const build = () => {
     table = dataTable({ columns, rows: model.languageRows, sort: "code", dir: "desc",
-      groups: grouped ? groups : null, total: totalRow, label: "Languages",
+      groups: grouped ? groups : null, groupLimit: 10, pageSize: grouped ? 0 : 25,
+      total: totalRow, label: "Languages",
       onRow: (r) => view.files({ language: r.name }), rowClass: () => "" });
     return table;
   };
@@ -169,7 +197,20 @@ function renderDirectories(model, view) {
         text: "Lines" }),
       h("th", { class: "hide-narrow", text: "Bytes" }), h("th", { class: "l", text: "Share" }))),
     body);
-  section.append(crumbs, toolbar, summary, h("div", { class: "scroll" }, table));
+  const map = h("div", { class: "map-wrap" });
+  section.append(crumbs, toolbar, summary, map, h("div", { class: "scroll" }, table));
+  let mapWidth = 0;
+  addEventListener("resize", debounce(() => {
+    if (map.clientWidth && map.clientWidth !== mapWidth) drawMap(true);
+  }, 150));
+
+  // The section is not in the document during its first render and has no width yet, so
+  // we lay the map out again once the browser has placed it.
+  function drawMap(retried) {
+    if (!map.clientWidth && !retried) requestAnimationFrame(() => drawMap(true));
+    mapWidth = map.clientWidth || 1100;
+    map.replaceChildren(directoryMap(model, view, state.focus, state.metric, mapWidth, focus));
+  }
 
   function focus(node) {
     state.focus = node;
@@ -193,6 +234,7 @@ function renderDirectories(model, view) {
       "directory",
       "directories") + "; " + num(t.code) + " code lines, " + num(t.program) + " program lines, "
       + bytes(t.bytes) + ".";
+    drawMap(false);
     body.textContent = "";
     const rows = [];
     collect(state.focus, 0, rows);
@@ -289,6 +331,88 @@ function renderDirectories(model, view) {
     if (node) focus(node);
   };
   return section;
+}
+
+// The directory map: a squarified treemap of the focused directory's children. Area is
+// the chosen measure and color is the dominant language by code, so large tiles show where
+// the work lives. A directory tile focuses that directory; a file tile opens its details.
+const MAP_TILES = 60;
+const MAP_HEIGHT = 340;
+
+function directoryMap(model, view, node, metric, width, focus) {
+  const value = (item) => (item.totals ? item.totals[metric] : metric === "files" ? 1
+    : item[metric]);
+  const items = Array.from(node.dirs.values()).concat(node.files)
+    .filter((item) => value(item) > 0)
+    .sort((a, b) => value(b) - value(a) || a.name.localeCompare(b.name));
+  if (!items.length || !width) return h("div");
+  const shownItems = items.slice(0, MAP_TILES);
+  const rest = items.slice(MAP_TILES);
+  const values = shownItems.map(value);
+  if (rest.length) values.push(rest.reduce((sum, item) => sum + value(item), 0));
+  const height = width < 640 ? 240 : MAP_HEIGHT;
+  const rects = squarify(values, [0, 0, width, height]);
+  const total = values.reduce((sum, v) => sum + v, 0);
+  const box = h("div", { class: "treemap", role: "group", style: "height:" + height + "px",
+    "aria-label": "Directory map by " + metric });
+  const used = new Map();
+  rects.forEach(([x, y, w, hgt], index) => {
+    const item = shownItems[index];
+    const language = item ? (item.totals ? dominantLanguage(item) : item.language) : null;
+    const color = language ? languageColor(model, language) : "var(--s-other)";
+    if (language) used.set(language, color);
+    const name = item ? shown(item.name) + (item.totals ? "/" : "")
+      : plural(rest.length, "more item");
+    const amount = num(values[index]) + " " + metric + " (" + percent(values[index], total) + ")";
+    const label = name + ": " + amount + (language ? ", mostly " + language : "");
+    const tile = h(item ? "button" : "div", { class: "tile" + (w < 72 || hgt < 40 ? " tiny" : ""),
+      type: item ? "button" : null, title: label, "aria-label": label,
+      style: "left:" + (100 * x / width).toFixed(3) + "%;top:" + (100 * y / height).toFixed(3)
+        + "%;width:" + (100 * w / width).toFixed(3) + "%;height:" + (100 * hgt / height).toFixed(3)
+        + "%;--tile:" + color,
+      onclick: item ? () => (item.totals ? focus(item) : view.file(item)) : null },
+    h("span", { class: "tile-name", text: name }), h("span", { class: "tile-value",
+      text: num(values[index]) }));
+    box.appendChild(tile);
+  });
+  const legend = h("ul", { class: "legend" });
+  let others = false;
+  for (const [language, color] of used) {
+    if (!model.colors.has(language)) {
+      others = true;
+      continue;
+    }
+    legend.appendChild(h("li", null, h("span", { class: "swatch", style: "background:" + color }),
+      language));
+  }
+  if (others) {
+    legend.appendChild(h("li", null, h("span", { class: "swatch",
+      style: "background:var(--s-other)" }), "Other languages"));
+  }
+  return h("div", null, box, h("p", { class: "note", text: "Area shows " + metric
+    + "; color shows the dominant language by code. Select a directory to look inside it." }),
+  legend);
+}
+
+// The language with the most code below a directory, computed once per directory.
+function dominantLanguage(node) {
+  if (node.dominant !== undefined) return node.dominant;
+  const code = new Map();
+  const pending = [node];
+  while (pending.length) {
+    const next = pending.pop();
+    for (const file of next.files) {
+      code.set(file.language, (code.get(file.language) || 0) + file.code);
+    }
+    for (const child of next.dirs.values()) pending.push(child);
+  }
+  let best = null;
+  for (const [language, lines] of code) {
+    if (lines > 0 && (!best || lines > code.get(best) || (lines === code.get(best)
+      && language < best))) best = language;
+  }
+  node.dominant = best;
+  return best;
 }
 
 function noteRow(text) {

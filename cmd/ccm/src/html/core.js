@@ -59,6 +59,102 @@ function money(value) {
   return MONEY.format(value + 0).replace("-$0.00", "$0.00");
 }
 
+const MONEY_SHORT = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2,
+});
+
+// Money for a tile: exact below $100,000 and compact above, so the figure fits one line.
+// The caller shows the exact amount beside it.
+function moneyShort(value) {
+  if (typeof value !== "number" || !isFinite(value)) return "-";
+  return Math.abs(value) < 100000 ? money(value) : MONEY_SHORT.format(value);
+}
+
+// The note under a compact amount: the exact amount when the tile shows a compact one.
+function moneyNote(value, text) {
+  return (Math.abs(value) >= 100000 ? money(value) + " " : "") + text;
+}
+
+// A row of tiles. The column count divides the tiles evenly where it can, so a wide
+// screen never shows a short last row of one or two tiles.
+function metrics(...cards) {
+  const list = cards.filter(Boolean);
+  const count = list.length;
+  const columns = count <= 5 ? count : count === 6 ? 3 : count <= 8 ? 4 : 5;
+  return h("div", { class: "metrics", style: "--cols:" + Math.max(1, columns) }, list);
+}
+
+// Categorical colors for the largest languages by code, in a fixed order validated for
+// color vision deficiency in both themes. A language keeps its color in every view; the
+// rest share the neutral "other" color.
+const LANGUAGE_SLOTS = 7;
+
+function languageColors(rows) {
+  const colors = new Map();
+  rows.slice().sort((a, b) => b.code - a.code || a.name.localeCompare(b.name))
+    .filter((row) => row.code > 0).slice(0, LANGUAGE_SLOTS)
+    .forEach((row, index) => colors.set(row.name, "var(--s" + (index + 1) + ")"));
+  return colors;
+}
+
+function languageColor(model, name) {
+  return model.colors.get(name) || "var(--s-other)";
+}
+
+// Squarified treemap layout (Bruls, Huizing and van Wijk, 2000). Values arrive largest
+// first; each row grows while it improves the worst tile aspect ratio. Returns one
+// [x, y, width, height] rectangle per value inside the box [x, y, width, height].
+function squarify(values, box) {
+  let [x, y, width, height] = box;
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const rects = [];
+  if (!(total > 0)) return rects;
+  const areas = values.map((value) => (value * width * height) / total);
+  let start = 0;
+  while (start < areas.length) {
+    const side = Math.min(width, height);
+    let end = start + 1;
+    let sum = areas[start];
+    let worst = worstAspect(areas, start, end, sum, side);
+    while (end < areas.length) {
+      const next = worstAspect(areas, start, end + 1, sum + areas[end], side);
+      if (next > worst) break;
+      sum += areas[end];
+      end += 1;
+      worst = next;
+    }
+    const thickness = sum / side;
+    let offset = 0;
+    for (let k = start; k < end; k++) {
+      const length = areas[k] / thickness;
+      rects.push(width >= height ? [x, y + offset, thickness, length]
+        : [x + offset, y, length, thickness]);
+      offset += length;
+    }
+    if (width >= height) {
+      x += thickness;
+      width -= thickness;
+    } else {
+      y += thickness;
+      height -= thickness;
+    }
+    start = end;
+  }
+  return rects;
+}
+
+function worstAspect(areas, start, end, sum, side) {
+  let largest = 0;
+  let smallest = Infinity;
+  for (let k = start; k < end; k++) {
+    largest = Math.max(largest, areas[k]);
+    smallest = Math.min(smallest, areas[k]);
+  }
+  const sum2 = sum * sum;
+  const side2 = side * side;
+  return Math.max((side2 * largest) / sum2, sum2 / (side2 * smallest));
+}
+
 function fixed(value, digits) {
   if (typeof value !== "number" || !isFinite(value)) return "-";
   return value.toLocaleString("en-US", {
@@ -201,8 +297,9 @@ function loadModel(data) {
     return file;
   });
   const byPath = new Map(files.map((file) => [file.path, file]));
-  return { data, languages, files, byPath, tree: buildTree(files),
-    languageRows: languageRows(files) };
+  const rows = languageRows(files);
+  return { data, languages, files, byPath, tree: buildTree(files), languageRows: rows,
+    colors: languageColors(rows) };
 }
 
 function emptyTotals() {
@@ -269,12 +366,13 @@ function findDir(tree, path) {
 
 // ---------------------------------------------------------------------------------------
 // A sortable, paginated table. Columns: { key, label, num, value(row), cell(row), narrow }.
-// Options: rows, sort, dir, pageSize, onRow(row), rowClass(row), groups, empty, label.
+// Options: rows, sort, dir, pageSize, onRow(row), rowClass(row), groups, groupLimit, empty,
+// label.
 
 function dataTable(options) {
   const state = {
     rows: options.rows, sort: options.sort, dir: options.dir || "desc", page: 0,
-    pageSize: options.pageSize || 0,
+    pageSize: options.pageSize || 0, expanded: new Set(),
   };
   const table = h("table", options.label ? { "aria-label": options.label } : null);
   const head = h("tr");
@@ -356,7 +454,12 @@ function dataTable(options) {
     if (options.groups) {
       for (const group of options.groups(state.rows)) {
         body.appendChild(row(group.total, "group"));
-        for (const item of sorted(group.rows)) body.appendChild(row(item));
+        const members = sorted(group.rows);
+        const key = group.total.name;
+        const limit = options.groupLimit && !state.expanded.has(key) ? options.groupLimit
+          : members.length;
+        for (const item of members.slice(0, limit)) body.appendChild(row(item));
+        if (members.length > limit) body.appendChild(moreRow(key, members.length - limit));
       }
       if (options.total && state.rows.length) body.appendChild(row(options.total(state.rows),
         "total"));
@@ -373,6 +476,16 @@ function dataTable(options) {
     body.appendChild(fragment);
     if (options.total && rows.length) body.appendChild(row(options.total(rows), "total"));
     renderPager(rows.length, start, size, pages);
+  }
+
+  // A long group shows its largest rows first; this row reveals the rest in place.
+  function moreRow(key, hidden) {
+    return h("tr", { class: "more" }, h("td", { colspan: options.columns.length, class: "l" },
+      h("button", { class: "link", type: "button", text: "Show " + plural(hidden, "more row"),
+        onclick: () => {
+          state.expanded.add(key);
+          render();
+        } })));
   }
 
   function renderPager(count, start, size, pages) {
