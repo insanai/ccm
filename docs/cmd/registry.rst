@@ -51,5 +51,8 @@ Discussion registry
    * - 0013
      - :doc:`records/0013-git-and-semantic-analysis`
      - discussion
+   * - 0014
+     - :doc:`records/0014-evolution-quality-and-evidence-fusion`
+     - discussion
 
 .. cmd-generated-end

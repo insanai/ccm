@@ -19,5 +19,6 @@ Discussion reading order
    records/0011-governed-selection-and-lexical-v5
    records/0012-public-beta-releases-and-native-distribution
    records/0013-git-and-semantic-analysis
+   records/0014-evolution-quality-and-evidence-fusion
 
 .. cmd-generated-end
