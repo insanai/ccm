@@ -243,7 +243,8 @@ fn error(value: impl std::fmt::Display) -> String {
 pub(super) fn cmd13() -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let catalog = root.join("docs/cmd");
-    let lean = crate::toolchain::require(
+    let lean = crate::toolchain::require_in(
+        &catalog,
         "lean",
         "checking CMD 0013 proofs",
         "Install Lean 4.19.0 and put lean on PATH.",

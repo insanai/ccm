@@ -2,10 +2,23 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Finds `program` on PATH and checks that `program --version` succeeds.
 pub(super) fn require(program: &str, purpose: &str, hint: &str) -> Result<PathBuf, String> {
+    require_in(Path::new("."), program, purpose, hint)
+}
+
+/// Like `require`, but probes the program from `dir`. A version manager such as elan picks
+/// the toolchain from a file in the directory where the program runs.
+pub(super) fn require_in(
+    dir: &Path,
+    program: &str,
+    purpose: &str,
+    hint: &str,
+) -> Result<PathBuf, String> {
     let search = std::env::var_os("PATH").unwrap_or_default();
     let path = resolve(program, &search).ok_or_else(|| missing(program, purpose, hint))?;
     let version = Command::new(&path)
+        .current_dir(dir)
         .arg("--version")
         .output()
         .map_err(|_| missing(program, purpose, hint))?;
