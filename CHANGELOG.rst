@@ -1,9 +1,10 @@
 Changes in CCM
 ===============
 
-Unreleased
-----------
+1.0.0-rc.1 - 2026-12-15
+-----------------------
 
+We publish the first release candidate.
 We require Rust 1.100.
 We added optional native Git comparisons and local EmbeddingGemma 2 retrieval, as CMD 0013 specifies.
 The default executable includes neither adapter.
@@ -20,7 +21,7 @@ Lean proofs show that the fusion ignores channel order and absent analyses, stay
 ``--html`` is now a summary report; ``--html --technical`` shows every table, the file explorer and the appendix.
 A slow optional analysis, such as the first embedding of a tree, draws a progress line on a terminal after one second.
 
-Validation on macOS and Linux led to these corrections.
+Validation on macOS and Linux led to these corrections before the release.
 Model and cache storage now refuse symbolic links only inside the CCM directory, so a linked home, data directory or temporary directory works; macOS links ``/var`` to ``/private/var``.
 A failed model download reports curl's error and aborts a stalled transfer instead of a slow one.
 The vector cache removes temporary files abandoned by a crashed run.

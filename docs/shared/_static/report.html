@@ -14,6 +14,9 @@
   --lilac: #c39ace; --orange: #e8894a; --ok: #2f7d4f; --ok-soft: #e3f3e9;
   --warn: #8f5500; --warn-soft: #fbf0dc; --bad: #b42352; --bad-soft: #fbe4ec;
   --c-code: #7341aa; --c-comments: #d6528f; --c-blank: #cbbfd6;
+  /* Categorical language colors, validated for color vision deficiency on this surface. */
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17;
+  --s7: #6a4ce2; --s-other: #b9b0c2;
   --shadow: 0 1px 2px #241d2b0d, 0 8px 24px #4a2a6a0a;
   --radius: 14px; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -26,6 +29,8 @@
     --lilac: #8b6aa3; --orange: #f0a36f; --ok: #7fd3a0; --ok-soft: #1b3326;
     --warn: #f3c072; --warn-soft: #3a2c15; --bad: #ff8fb1; --bad-soft: #3d1a27;
     --c-code: #a77fe0; --c-comments: #f08cbc; --c-blank: #55495f; --shadow: 0 1px 2px #0006;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b;
+    --s6: #0aac23; --s7: #9887ef; --s-other: #5d5268;
   }
 }
 :root[data-theme="dark"] {
@@ -36,6 +41,8 @@
   --lilac: #8b6aa3; --orange: #f0a36f; --ok: #7fd3a0; --ok-soft: #1b3326;
   --warn: #f3c072; --warn-soft: #3a2c15; --bad: #ff8fb1; --bad-soft: #3d1a27;
   --c-code: #a77fe0; --c-comments: #f08cbc; --c-blank: #55495f; --shadow: 0 1px 2px #0006;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b;
+  --s6: #0aac23; --s7: #9887ef; --s-other: #5d5268;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 64px; }
@@ -108,8 +115,9 @@ section {
 .callout.info { border-left-color: var(--accent); background: var(--accent-soft); }
 .callout.bad { border-left-color: var(--bad); background: var(--bad-soft); }
 
-.metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+.metrics { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
   gap: 12px; margin: 16px 0; }
+@media (max-width: 960px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .metric {
   background: var(--sunken); border-radius: 10px; padding: 14px 16px; min-width: 0;
   border-top: 3px solid var(--line-strong);
@@ -119,7 +127,7 @@ section {
 .metric span { display: block; color: var(--muted); font-size: .8rem; font-weight: 600; }
 .metric strong { display: block; font-size: clamp(1.25rem, 2.6vw, 1.7rem); line-height: 1.2;
   margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
-  overflow-wrap: break-word; }
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .metric small { display: block; color: var(--muted); font-size: .78rem; margin-top: 2px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
 
@@ -164,6 +172,28 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
   font-weight: 700; white-space: nowrap; background: var(--panel); }
 th.l, td.l, th:first-child, td:first-child { text-align: left; }
 td.l, td:first-child { overflow-wrap: anywhere; }
+td:not(.l):not(:first-child) { white-space: nowrap; }
+.named { display: inline-flex; align-items: center; gap: 8px; }
+tr.more td { padding: 6px 10px 10px; }
+.link.plain { color: inherit; display: inline-flex; align-items: center; gap: 6px; }
+.mix { margin: 6px 0 18px; }
+
+.treemap { position: relative; margin: 12px 0 6px; border-radius: 10px; overflow: hidden;
+  background: var(--panel); }
+.tile { position: absolute; box-sizing: border-box; margin: 0; padding: 7px 8px; font: inherit;
+  text-align: left; color: var(--ink); cursor: pointer; overflow: hidden;
+  border: 1px solid var(--panel); border-top: 4px solid var(--tile); border-radius: 6px;
+  background: var(--sunken);
+  background: color-mix(in oklab, var(--tile) 26%, var(--panel)); }
+div.tile { cursor: default; }
+button.tile:hover, button.tile:focus-visible {
+  background: color-mix(in oklab, var(--tile) 42%, var(--panel)); }
+.tile-name { display: block; font-size: .8rem; font-weight: 700; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.tile-value { display: block; font-size: .74rem; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.tile.tiny { padding: 0; }
+.tile.tiny > span { display: none; }
 td.bar-cell { width: 18%; min-width: 90px; vertical-align: middle; }
 th button { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
 th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -285,7 +315,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 }
 @media print {
   :root { color-scheme: light; --bg: #fff; --panel: #fff; --sunken: #f6f3f8; --ink: #000;
-    --muted: #444; --line: #ddd; --accent: #5b2d8c; --c-code: #7341aa; --c-blank: #ccc; }
+    --muted: #444; --line: #ddd; --accent: #5b2d8c; --c-code: #7341aa; --c-blank: #ccc;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17;
+    --s7: #6a4ce2; --s-other: #b9b0c2; }
   body { background: #fff; font-size: 11pt; }
   .nav, .toolbar, .pager .buttons, .actions, .no-print, noscript { display: none !important; }
   section { box-shadow: none; break-inside: auto; border-color: #ccc; padding: 12px 0;
@@ -320,6 +352,25 @@ dialog.panel::backdrop { background: #16121b80; }
 .brand .theme { margin-left: auto; white-space: nowrap; font-size: .8rem; min-height: 32px; }
 h4 { font-size: .9rem; margin: 16px 0 8px; color: var(--muted); }
 .graph .arrow { color: var(--line-strong); }
+
+/* Insight sections: fused concern bars, the commit chart and flagged rows. */
+.concern { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.concern-bar { display: inline-block; width: 64px; height: 8px; border-radius: 4px;
+  background: var(--sunken); overflow: hidden; }
+.concern-bar > span { display: block; height: 100%; border-radius: 4px;
+  background: var(--accent); }
+.concern-value { min-width: 3ch; font-variant-numeric: tabular-nums; }
+figure.chart { margin: 8px 0 18px; }
+svg.commits { display: block; width: 100%; height: 160px; }
+svg.commits .axis { stroke: var(--line); stroke-width: 1; }
+svg.commits .added { fill: var(--s1); }
+svg.commits .removed { fill: var(--s2); }
+svg.commits g:hover rect { opacity: .7; }
+tr.flag td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.plain-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.plain-list li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.chips .chip[title] { cursor: help; }
+.places { display: flex; flex-direction: column; gap: 2px; }
 </style><script>try{var t=localStorage.getItem('guidedog-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script></head><body><header class=masthead><div class=brand><div class=brand-mark><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="ccm-logo-title ccm-logo-desc">
 <title id="ccm-logo-title">CCM mark</title>
 <desc id="ccm-logo-desc">An isometric cube whose near corner is cut away. A small bright cube sits in the inner corner of the cut. Seen along the diagonal, the solid forms three nested hexagons: a change at the center, contained by the layers around it.</desc>
@@ -335,7 +386,7 @@ h4 { font-size: .9rem; margin: 16px 0 8px; color: var(--muted); }
 <polygon points="76.166,69.333 60.000,78.667 60.000,60.000 76.166,50.667" fill="#aa59ab"/>
 </g>
 </svg>
-</div><div><span class=eyebrow>CODE COUNTER MACHINE</span><h1>Source &amp; change intelligence</h1></div></div><p class=lede>A clear inventory. An explicit acceptance plan. A budget we can inspect.</p><div class=chips><span class='chip ok'>Complete selection</span><span class=chip>Count policy lexical-v5</span><span class=chip>CCM 1.0.0-beta.3</span><span class=chip>Change model</span><span class=chip>Comparison</span></div></header><nav id=nav class=nav aria-label='Report sections'></nav><main id=app><noscript><p class=note>Scripts are off. This is the static summary; enable scripts for the explorer, file search and drill-down.</p></noscript><section id=overview-static><h2>Overview</h2><div class=metrics><div class=metric><span>Selected files</span><strong>4</strong></div><div class=metric><span>Program lines</span><strong>12</strong></div><div class=metric><span>Total lines</span><strong>12</strong></div><div class=metric><span>Code</span><strong>12</strong></div><div class=metric><span>Comments</span><strong>0</strong></div><div class=metric><span>Blank</span><strong>0</strong></div><div class=metric><span>Bytes</span><strong>198</strong></div><div class=metric><span>Budget scenario (USD)</span><strong>$675.86</strong></div></div><p>Count policy lexical-v5. 0 unsupported files excluded. 0 notices.</p></section><section id=languages-static><h2>Languages</h2><div class=scroll><table><thead><tr><th>Language</th><th>Files</th><th>Code</th><th>Comments</th><th>Blank</th><th>Bytes</th></tr></thead><tbody><tr class='group'><td>Program source</td><td>4</td><td>12</td><td>0</td><td>0</td><td>198</td></tr><tr class=''><td>Rust</td><td>4</td><td>12</td><td>0</td><td>0</td><td>198</td></tr></tbody></table></div></section><section><h2>Development budget</h2><p>2026 research profile. Inferred resource use with unverified R&amp;D assumptions.</p><table><tr><th>AI implementation</th><td>$0.74 USD</td></tr><tr><th>AI acceptance checks</th><td>$0.08 USD</td></tr><tr><th>Hosted tools</th><td>$0.03 USD</td></tr><tr><th>Human review</th><td>$75.00 USD</td></tr><tr><th>Human acceptance checks</th><td>$600.00 USD</td></tr><tr><th>Total</th><td>$675.86 USD</td></tr></table><details><summary>Scope, assumptions, and research</summary><pre>  DEVELOPMENT ESTIMATE  USD  |  2026 research profile
+</div><div><span class=eyebrow>CODE COUNTER MACHINE</span><h1>Source &amp; change intelligence</h1></div></div><p class=lede>A clear inventory. An explicit acceptance plan. A budget we can inspect.</p><div class=chips><span class='chip ok'>Complete selection</span><span class=chip>Count policy lexical-v5</span><span class=chip>CCM 1.0.0-rc.1</span><span class=chip title='Run with --technical for every table and the file explorer'>Summary report</span><span class=chip>Change model</span><span class=chip>Comparison</span></div></header><nav id=nav class=nav aria-label='Report sections'></nav><main id=app><noscript><p class=note>Scripts are off. This is the static summary; enable scripts for the explorer, file search and drill-down.</p></noscript><section id=overview-static><h2>Overview</h2><div class=metrics><div class=metric><span>Selected files</span><strong>4</strong></div><div class=metric><span>Program lines</span><strong>12</strong></div><div class=metric><span>Total lines</span><strong>12</strong></div><div class=metric><span>Code</span><strong>12</strong></div><div class=metric><span>Comments</span><strong>0</strong></div><div class=metric><span>Blank</span><strong>0</strong></div><div class=metric><span>Bytes</span><strong>198</strong></div><div class=metric><span>Budget scenario (USD)</span><strong>$675.86</strong></div></div><p>Count policy lexical-v5. 0 unsupported files excluded. 0 notices.</p></section><section id=languages-static><h2>Languages</h2><div class=scroll><table><thead><tr><th>Language</th><th>Files</th><th>Code</th><th>Comments</th><th>Blank</th><th>Bytes</th></tr></thead><tbody><tr class='group'><td>Program source</td><td>4</td><td>12</td><td>0</td><td>0</td><td>198</td></tr><tr class=''><td>Rust</td><td>4</td><td>12</td><td>0</td><td>0</td><td>198</td></tr></tbody></table></div></section><section><h2>Development budget</h2><p>2026 research profile. Inferred resource use with unverified R&amp;D assumptions.</p><table><tr><th>AI implementation</th><td>$0.74 USD</td></tr><tr><th>AI acceptance checks</th><td>$0.08 USD</td></tr><tr><th>Hosted tools</th><td>$0.03 USD</td></tr><tr><th>Human review</th><td>$75.00 USD</td></tr><tr><th>Human acceptance checks</th><td>$600.00 USD</td></tr><tr><th>Total</th><td>$675.86 USD</td></tr></table><details><summary>Scope, assumptions, and research</summary><pre>  DEVELOPMENT ESTIMATE  USD  |  2026 research profile
     AI implementation                        $0.74
     AI acceptance checks                     $0.08
     Hosted tools                             $0.03
@@ -363,7 +414,7 @@ h4 { font-size: .9rem; margin: 16px 0 8px; color: var(--muted); }
     Calibration: https://www.span.app/research/agent-effectiveness-july2026
     Languages: https://arxiv.org/html/2607.22807v1
     Default price snapshot (2026-10-23): https://developers.openai.com/api/docs/pricing
-</pre></details><p>Not measured spending, asset value, or a quote.</p></section><section id=files-static><h2>Largest files</h2><p>The 4 largest of 4 files.</p><div class=scroll><table><thead><tr><th>File</th><th>Language</th><th>Code</th><th>Comments</th><th>Blank</th></tr></thead><tbody><tr><td>checkout.rs</td><td>Rust</td><td>3</td><td>0</td><td>0</td></tr><tr><td>inventory.rs</td><td>Rust</td><td>3</td><td>0</td><td>0</td></tr><tr><td>payment.rs</td><td>Rust</td><td>3</td><td>0</td><td>0</td></tr><tr><td>pricing.rs</td><td>Rust</td><td>3</td><td>0</td><td>0</td></tr></tbody></table></div></section></main><footer><span>CCM 1.0.0-beta.3 &middot; Local report &middot; No remote assets</span><span>Counts are lexical. Estimates are planning scenarios.</span></footer><script type='application/json' id=ccm-data>{"schema":"ccm.html-data.v1","version":"1.0.0-beta.3","complete":true,"count_policy":"lexical-v5","no_cost":false,"technical":false,"verbose":false,"selection":{"symlinks":"skip","gitignore":true,"default_exclusions":true,"skip_generated":false,"collect_work":false,"max_files":1000000,"max_file_bytes":67108864,"max_total_bytes":68719476736,"max_depth":128,"max_report_bytes":268435456,"paths":["examples/book/after"],"exclusions":[],"include_extensions":[],"exclude_extensions":[],"count_as":[],"compare":"examples/book/before","model":"examples/book/checkout.ccm","changed":[]},"totals":{"bytes":198,"lines":12,"code":12,"comments":0,"blank":0},"lines":{"program":12,"generated_source":0,"source":12,"documentation":0,"data":0},"unsupported_files":0,"skipped":{"symlinks":0,"binary":0,"generated":0,"oversized":0,"ignored_entries":0},"unknown_extensions":[],"languages":[["Rust","source","native-lexical-v5"]],"dirs":[""],"files":[[0,"checkout.rs",0,0,3,0,0,79,null],[0,"inventory.rs",0,0,3,0,0,36,null],[0,"payment.rs",0,0,3,0,0,44,null],[0,"pricing.rs",0,0,3,0,0,39,null]],"notices":[],"comparison":{"kind":"exact-file-bytes","baseline_totals":{"bytes":199,"lines":12,"code":12,"comments":0,"blank":0},"baseline_files":4,"baseline_program_lines":12,"files":[["inventory.rs","modified",{"bytes":37,"lines":3,"code":3,"comments":0,"blank":0},{"bytes":36,"lines":3,"code":3,"comments":0,"blank":0}],["pricing.rs","modified",{"bytes":39,"lines":3,"code":3,"comments":0,"blank":0},{"bytes":39,"lines":3,"code":3,"comments":0,"blank":0}]]},"model":{"schema":"ccm-model-v2","context":"checkout-demo@1 / update pricing.rs and inventory.rs / policy@1","fidelity":"exact-declared-model","source_binding":"author-declared","artifacts":["pricing.rs","inventory.rs","checkout.rs","payment.rs"],"edges":[[0,2],[1,2]],"seeds":[0,1],"affected":[[0,null],[1,null],[2,0]],"required_units":7,"pending_units":6,"checks":[["Pricing contract",1,true,true,false,[[0]]],["Stock availability",1,true,true,false,[[1]]],["Checkout compatibility",1,true,true,false,[[0],[1]]],["Combined checkout test",3,true,true,false,[[0,1]]],["Payment boundary review",1,true,false,false,[[]]]],"evidence":[["Previous pricing test","test",true,"invalidated","passed",[0],[0]],["Previous checkout test","test",true,"invalidated","passed",[2],[2]],["Payment review","review",true,"surviving","passed",[3],[4]]],"cases":[["correct","Checkout accepted"],["price-mismatch","Price incorrect"],["stock-mismatch","Stock incorrect"],["payment-timeout","Payment timeout"]],"filters":[[0,[0,2,3]],[1,[0,1,3]],[2,[0,1,2]]]},"behavior":{"fidelity":"exact-declared-universe","consistent":true,"hypotheses":3,"observations":3,"distinction_bits":1.584962500721156},"interaction":{"split":"first-seed-vs-remaining","shared":[2],"joint":[3],"shared_units":1,"joint_units":3,"net_units":2},"economic":{"model":"ccc-resource-cost-v2","currency":"USD","status":"illustrative-unvalidated-scenario","verification_included":true,"review_artifacts":3,"pending_policy_units":6,"hours_per_attempt":6.75,"expected_attempts":1,"expected_cost":675.8582357142857,"human_and_override_expected_cost":675,"assumptions":{"hourly_cost":100,"review_hours_per_artifact":0.25,"hours_per_check_unit":1,"implementation_hours":0,"agent_cost_per_attempt":0,"rework_probability":0}},"ai":{"profile":"ai-development-2026-v1","year":2026,"price_date":"2026-10-23","status":"inferred-unvalidated-rd-scenario","scope":"matched change-seed source files","scope_known":true,"program_lines":6,"input_tokens_inferred":43778.57142857143,"output_tokens_inferred":6129.000000000001,"implementation_usd_per_attempt":0.7442357142857143,"checks_usd_per_attempt":0.084,"check_tokens_inferred":6000,"tools_usd_per_attempt":0.03,"sessions_assumed":1,"manual_override":false,"overall_expected_usd":675.8582357142857,"assumptions":{"acceptance_scope_known":true,"workload_driver":"program-lines-v1","implementation_sensitivity_usd":[0.5835857142857143,0.9048857142857144],"excluded_generated":true,"model":"gpt-6-astra (2026-10-23 standard)","input_usd_per_million":10,"output_usd_per_million":50,"input_per_line":7296.428571428572,"output_per_line":810.7142857142858,"check_tokens_per_unit":1000,"usd_per_session":0.03,"lines_per_session":50,"workload_multiplier":1},"language_workload":[{"language":"Rust","lines":6,"output_factor":1.26}],"sources":["https://www.span.app/research/agent-effectiveness-july2026","https://arxiv.org/html/2607.22807v1","https://developers.openai.com/api/docs/pricing"]},"budget":{"components":[["ai-implementation","AI implementation",0.7442357142857143],["ai-checks","AI acceptance checks",0.084],["tools","Hosted tools",0.03],["review","Human review",75],["human-checks","Human acceptance checks",600],["human-implementation","Human implementation",0]],"total":675.8582357142857,"partial_scope":false}}</script><script>"use strict";
+</pre></details><p>Not measured spending, asset value, or a quote.</p></section><section id=files-static><h2>Largest files</h2><p>The 4 largest of 4 files.</p><div class=scroll><table><thead><tr><th>File</th><th>Language</th><th>Code</th><th>Comments</th><th>Blank</th></tr></thead><tbody><tr><td>checkout.rs</td><td>Rust</td><td>3</td><td>0</td><td>0</td></tr><tr><td>inventory.rs</td><td>Rust</td><td>3</td><td>0</td><td>0</td></tr><tr><td>payment.rs</td><td>Rust</td><td>3</td><td>0</td><td>0</td></tr><tr><td>pricing.rs</td><td>Rust</td><td>3</td><td>0</td><td>0</td></tr></tbody></table></div></section></main><footer><span>CCM 1.0.0-rc.1 &middot; Local report &middot; No remote assets</span><span>Counts are lexical. Estimates are planning scenarios.</span></footer><script type='application/json' id=ccm-data>{"schema":"ccm.html-data.v1","version":"1.0.0-rc.1","complete":true,"count_policy":"lexical-v5","no_cost":false,"technical":false,"verbose":false,"selection":{"symlinks":"skip","gitignore":true,"default_exclusions":true,"skip_generated":false,"collect_work":false,"max_files":1000000,"max_file_bytes":67108864,"max_total_bytes":68719476736,"max_depth":128,"max_report_bytes":268435456,"paths":["examples/book/after"],"exclusions":[],"include_extensions":[],"exclude_extensions":[],"count_as":[],"compare":"examples/book/before","model":"examples/book/checkout.ccm","changed":[]},"totals":{"bytes":198,"lines":12,"code":12,"comments":0,"blank":0},"lines":{"program":12,"generated_source":0,"source":12,"documentation":0,"data":0},"unsupported_files":0,"skipped":{"symlinks":0,"binary":0,"generated":0,"oversized":0,"ignored_entries":0},"unknown_extensions":[],"languages":[["Rust","source","native-lexical-v5"]],"dirs":[""],"files":[[0,"checkout.rs",0,0,3,0,0,79,null],[0,"inventory.rs",0,0,3,0,0,36,null],[0,"payment.rs",0,0,3,0,0,44,null],[0,"pricing.rs",0,0,3,0,0,39,null]],"notices":[],"comparison":{"kind":"exact-file-bytes","baseline_totals":{"bytes":199,"lines":12,"code":12,"comments":0,"blank":0},"baseline_files":4,"baseline_program_lines":12,"files":[["inventory.rs","modified",{"bytes":37,"lines":3,"code":3,"comments":0,"blank":0},{"bytes":36,"lines":3,"code":3,"comments":0,"blank":0}],["pricing.rs","modified",{"bytes":39,"lines":3,"code":3,"comments":0,"blank":0},{"bytes":39,"lines":3,"code":3,"comments":0,"blank":0}]]},"model":{"schema":"ccm-model-v2","context":"checkout-demo@1 / update pricing.rs and inventory.rs / policy@1","fidelity":"exact-declared-model","source_binding":"author-declared","artifacts":["pricing.rs","inventory.rs","checkout.rs","payment.rs"],"edges":[[0,2],[1,2]],"seeds":[0,1],"affected":[[0,null],[1,null],[2,0]],"required_units":7,"pending_units":6,"checks":[["Pricing contract",1,true,true,false,[[0]]],["Stock availability",1,true,true,false,[[1]]],["Checkout compatibility",1,true,true,false,[[0],[1]]],["Combined checkout test",3,true,true,false,[[0,1]]],["Payment boundary review",1,true,false,false,[[]]]],"evidence":[["Previous pricing test","test",true,"invalidated","passed",[0],[0]],["Previous checkout test","test",true,"invalidated","passed",[2],[2]],["Payment review","review",true,"surviving","passed",[3],[4]]],"cases":[["correct","Checkout accepted"],["price-mismatch","Price incorrect"],["stock-mismatch","Stock incorrect"],["payment-timeout","Payment timeout"]],"filters":[[0,[0,2,3]],[1,[0,1,3]],[2,[0,1,2]]]},"behavior":{"fidelity":"exact-declared-universe","consistent":true,"hypotheses":3,"observations":3,"distinction_bits":1.584962500721156},"interaction":{"split":"first-seed-vs-remaining","shared":[2],"joint":[3],"shared_units":1,"joint_units":3,"net_units":2},"economic":{"model":"ccc-resource-cost-v2","currency":"USD","status":"illustrative-unvalidated-scenario","verification_included":true,"review_artifacts":3,"pending_policy_units":6,"hours_per_attempt":6.75,"expected_attempts":1,"expected_cost":675.8582357142857,"human_and_override_expected_cost":675,"assumptions":{"hourly_cost":100,"review_hours_per_artifact":0.25,"hours_per_check_unit":1,"implementation_hours":0,"agent_cost_per_attempt":0,"rework_probability":0}},"ai":{"profile":"ai-development-2026-v1","year":2026,"price_date":"2026-10-23","status":"inferred-unvalidated-rd-scenario","scope":"matched change-seed source files","scope_known":true,"program_lines":6,"input_tokens_inferred":43778.57142857143,"output_tokens_inferred":6129.000000000001,"implementation_usd_per_attempt":0.7442357142857143,"checks_usd_per_attempt":0.084,"check_tokens_inferred":6000,"tools_usd_per_attempt":0.03,"sessions_assumed":1,"manual_override":false,"overall_expected_usd":675.8582357142857,"assumptions":{"acceptance_scope_known":true,"workload_driver":"program-lines-v1","implementation_sensitivity_usd":[0.5835857142857143,0.9048857142857144],"excluded_generated":true,"model":"gpt-6-astra (2026-10-23 standard)","input_usd_per_million":10,"output_usd_per_million":50,"input_per_line":7296.428571428572,"output_per_line":810.7142857142858,"check_tokens_per_unit":1000,"usd_per_session":0.03,"lines_per_session":50,"workload_multiplier":1},"language_workload":[{"language":"Rust","lines":6,"output_factor":1.26}],"sources":["https://www.span.app/research/agent-effectiveness-july2026","https://arxiv.org/html/2607.22807v1","https://developers.openai.com/api/docs/pricing"]},"budget":{"components":[["ai-implementation","AI implementation",0.7442357142857143],["ai-checks","AI acceptance checks",0.084],["tools","Hosted tools",0.03],["review","Human review",75],["human-checks","Human acceptance checks",600],["human-implementation","Human implementation",0]],"total":675.8582357142857,"partial_scope":false}}</script><script>"use strict";
 // Core helpers of the CCM report page: element building, number formatting, the data
 // model derived from the embedded JSON, a sortable and paginated table, and a dialog.
 // Every untrusted string reaches the page through text nodes, never through markup.
@@ -422,6 +473,102 @@ function num(value) {
 function money(value) {
   if (typeof value !== "number" || !isFinite(value)) return "-";
   return MONEY.format(value + 0).replace("-$0.00", "$0.00");
+}
+
+const MONEY_SHORT = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2,
+});
+
+// Money for a tile: exact below $100,000 and compact above, so the figure fits one line.
+// The caller shows the exact amount beside it.
+function moneyShort(value) {
+  if (typeof value !== "number" || !isFinite(value)) return "-";
+  return Math.abs(value) < 100000 ? money(value) : MONEY_SHORT.format(value);
+}
+
+// The note under a compact amount: the exact amount when the tile shows a compact one.
+function moneyNote(value, text) {
+  return (Math.abs(value) >= 100000 ? money(value) + " " : "") + text;
+}
+
+// A row of tiles. The column count divides the tiles evenly where it can, so a wide
+// screen never shows a short last row of one or two tiles.
+function metrics(...cards) {
+  const list = cards.filter(Boolean);
+  const count = list.length;
+  const columns = count <= 5 ? count : count === 6 ? 3 : count <= 8 ? 4 : 5;
+  return h("div", { class: "metrics", style: "--cols:" + Math.max(1, columns) }, list);
+}
+
+// Categorical colors for the largest languages by code, in a fixed order validated for
+// color vision deficiency in both themes. A language keeps its color in every view; the
+// rest share the neutral "other" color.
+const LANGUAGE_SLOTS = 7;
+
+function languageColors(rows) {
+  const colors = new Map();
+  rows.slice().sort((a, b) => b.code - a.code || a.name.localeCompare(b.name))
+    .filter((row) => row.code > 0).slice(0, LANGUAGE_SLOTS)
+    .forEach((row, index) => colors.set(row.name, "var(--s" + (index + 1) + ")"));
+  return colors;
+}
+
+function languageColor(model, name) {
+  return model.colors.get(name) || "var(--s-other)";
+}
+
+// Squarified treemap layout (Bruls, Huizing and van Wijk, 2000). Values arrive largest
+// first; each row grows while it improves the worst tile aspect ratio. Returns one
+// [x, y, width, height] rectangle per value inside the box [x, y, width, height].
+function squarify(values, box) {
+  let [x, y, width, height] = box;
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const rects = [];
+  if (!(total > 0)) return rects;
+  const areas = values.map((value) => (value * width * height) / total);
+  let start = 0;
+  while (start < areas.length) {
+    const side = Math.min(width, height);
+    let end = start + 1;
+    let sum = areas[start];
+    let worst = worstAspect(areas, start, end, sum, side);
+    while (end < areas.length) {
+      const next = worstAspect(areas, start, end + 1, sum + areas[end], side);
+      if (next > worst) break;
+      sum += areas[end];
+      end += 1;
+      worst = next;
+    }
+    const thickness = sum / side;
+    let offset = 0;
+    for (let k = start; k < end; k++) {
+      const length = areas[k] / thickness;
+      rects.push(width >= height ? [x, y + offset, thickness, length]
+        : [x + offset, y, length, thickness]);
+      offset += length;
+    }
+    if (width >= height) {
+      x += thickness;
+      width -= thickness;
+    } else {
+      y += thickness;
+      height -= thickness;
+    }
+    start = end;
+  }
+  return rects;
+}
+
+function worstAspect(areas, start, end, sum, side) {
+  let largest = 0;
+  let smallest = Infinity;
+  for (let k = start; k < end; k++) {
+    largest = Math.max(largest, areas[k]);
+    smallest = Math.min(smallest, areas[k]);
+  }
+  const sum2 = sum * sum;
+  const side2 = side * side;
+  return Math.max((side2 * largest) / sum2, sum2 / (side2 * smallest));
 }
 
 function fixed(value, digits) {
@@ -566,8 +713,9 @@ function loadModel(data) {
     return file;
   });
   const byPath = new Map(files.map((file) => [file.path, file]));
-  return { data, languages, files, byPath, tree: buildTree(files),
-    languageRows: languageRows(files) };
+  const rows = languageRows(files);
+  return { data, languages, files, byPath, tree: buildTree(files), languageRows: rows,
+    colors: languageColors(rows) };
 }
 
 function emptyTotals() {
@@ -634,12 +782,13 @@ function findDir(tree, path) {
 
 // ---------------------------------------------------------------------------------------
 // A sortable, paginated table. Columns: { key, label, num, value(row), cell(row), narrow }.
-// Options: rows, sort, dir, pageSize, onRow(row), rowClass(row), groups, empty, label.
+// Options: rows, sort, dir, pageSize, onRow(row), rowClass(row), groups, groupLimit, empty,
+// label.
 
 function dataTable(options) {
   const state = {
     rows: options.rows, sort: options.sort, dir: options.dir || "desc", page: 0,
-    pageSize: options.pageSize || 0,
+    pageSize: options.pageSize || 0, expanded: new Set(),
   };
   const table = h("table", options.label ? { "aria-label": options.label } : null);
   const head = h("tr");
@@ -721,7 +870,12 @@ function dataTable(options) {
     if (options.groups) {
       for (const group of options.groups(state.rows)) {
         body.appendChild(row(group.total, "group"));
-        for (const item of sorted(group.rows)) body.appendChild(row(item));
+        const members = sorted(group.rows);
+        const key = group.total.name;
+        const limit = options.groupLimit && !state.expanded.has(key) ? options.groupLimit
+          : members.length;
+        for (const item of members.slice(0, limit)) body.appendChild(row(item));
+        if (members.length > limit) body.appendChild(moreRow(key, members.length - limit));
       }
       if (options.total && state.rows.length) body.appendChild(row(options.total(state.rows),
         "total"));
@@ -738,6 +892,16 @@ function dataTable(options) {
     body.appendChild(fragment);
     if (options.total && rows.length) body.appendChild(row(options.total(rows), "total"));
     renderPager(rows.length, start, size, pages);
+  }
+
+  // A long group shows its largest rows first; this row reveals the rest in place.
+  function moreRow(key, hidden) {
+    return h("tr", { class: "more" }, h("td", { colspan: options.columns.length, class: "l" },
+      h("button", { class: "link", type: "button", text: "Show " + plural(hidden, "more row"),
+        onclick: () => {
+          state.expanded.add(key);
+          render();
+        } })));
   }
 
   function renderPager(count, start, size, pages) {
@@ -846,7 +1010,7 @@ function renderOverview(model, view) {
   section.append(sectionHead("Overview",
     "What was counted. Program lines are code lines of hand-written source files; "
     + "generated files, documentation and data are listed but kept out of that figure.", status));
-  const cards = h("div", { class: "metrics" },
+  section.appendChild(metrics(
     metric("Selected files", num(model.files.length), plural(model.languageRows.length,
       "language"), "primary"),
     metric("Program lines", num(d.lines.program), d.lines.generated_source
@@ -855,10 +1019,10 @@ function renderOverview(model, view) {
     metric("Code", num(t.code), percent(t.code, t.lines) + " of lines"),
     metric("Comments", num(t.comments), percent(t.comments, t.lines) + " of lines"),
     metric("Blank", num(t.blank), percent(t.blank, t.lines) + " of lines"),
-    metric("Bytes", bytes(t.bytes), num(t.bytes) + " bytes"));
-  if (d.budget) cards.appendChild(metric("Budget scenario", money(d.budget.total),
-    "planning estimate, USD"));
-  section.appendChild(cards);
+    metric("Bytes", bytes(t.bytes), num(t.bytes) + " bytes"),
+    d.budget ? metric("Budget scenario", moneyShort(d.budget.total),
+      moneyNote(d.budget.total, "planning estimate, USD")) : null));
+  if (t.code > 0) section.appendChild(languageMix(model, view));
   const grid = h("div", { class: "grid2" });
   grid.appendChild(h("div", null, h("h3", { text: "Line composition" }), stack([
     ["Code", t.code, "var(--c-code)"], ["Comments", t.comments, "var(--c-comments)"],
@@ -871,6 +1035,31 @@ function renderOverview(model, view) {
   section.appendChild(grid);
   section.appendChild(overviewNotes(model, view));
   return section;
+}
+
+// Code by language: the largest languages in their own colors, the rest folded into
+// one neutral segment. Each legend entry opens the files of its language.
+function languageMix(model, view) {
+  const rows = model.languageRows.filter((row) => row.code > 0)
+    .sort((a, b) => b.code - a.code || a.name.localeCompare(b.name));
+  const shown = rows.filter((row) => model.colors.has(row.name));
+  const rest = rows.slice(shown.length);
+  const parts = shown.map((row) => [row.name, row.code, languageColor(model, row.name)]);
+  if (rest.length) {
+    parts.push([plural(rest.length, "other language"), rest.reduce((sum, row) => sum + row.code,
+      0), "var(--s-other)"]);
+  }
+  const chart = stack(parts, { tall: true });
+  const items = chart.querySelectorAll(".legend li");
+  shown.forEach((row, index) => {
+    const item = items[index];
+    const link = h("button", { class: "link plain", type: "button",
+      title: "List the " + row.name + " files",
+      onclick: () => view.files({ language: row.name }) });
+    while (item.firstChild) link.appendChild(item.firstChild);
+    item.appendChild(link);
+  });
+  return h("div", { class: "mix" }, h("h3", { text: "Code by language" }), chart);
 }
 
 function overviewNotes(model, view) {
@@ -925,8 +1114,10 @@ function renderLanguages(model, view) {
   section.appendChild(h("div", { class: "toolbar" }, toggle));
   const columns = [
     { key: "name", label: "Language", value: (r) => r.name, cell: (r) => r.group ? r.name
-      : h("button", { class: "link", type: "button", text: r.name,
-        onclick: () => view.files({ language: r.name }) }) },
+      : h("span", { class: "named" }, h("span", { class: "swatch", "aria-hidden": "true",
+        style: "background:" + languageColor(model, r.name) }),
+      h("button", { class: "link", type: "button", text: r.name,
+        onclick: () => view.files({ language: r.name }) })) },
     { key: "files", label: "Files", num: true, value: (r) => r.files },
     { key: "code", label: "Code", num: true, value: (r) => r.code },
     { key: "comments", label: "Comments", num: true, value: (r) => r.comments, narrow: true },
@@ -954,7 +1145,8 @@ function renderLanguages(model, view) {
   }, Object.assign(emptyTotals(), { name: "All languages", kind: "source", group: true }));
   const build = () => {
     table = dataTable({ columns, rows: model.languageRows, sort: "code", dir: "desc",
-      groups: grouped ? groups : null, total: totalRow, label: "Languages",
+      groups: grouped ? groups : null, groupLimit: 10, pageSize: grouped ? 0 : 25,
+      total: totalRow, label: "Languages",
       onRow: (r) => view.files({ language: r.name }), rowClass: () => "" });
     return table;
   };
@@ -1002,7 +1194,20 @@ function renderDirectories(model, view) {
         text: "Lines" }),
       h("th", { class: "hide-narrow", text: "Bytes" }), h("th", { class: "l", text: "Share" }))),
     body);
-  section.append(crumbs, toolbar, summary, h("div", { class: "scroll" }, table));
+  const map = h("div", { class: "map-wrap" });
+  section.append(crumbs, toolbar, summary, map, h("div", { class: "scroll" }, table));
+  let mapWidth = 0;
+  addEventListener("resize", debounce(() => {
+    if (map.clientWidth && map.clientWidth !== mapWidth) drawMap(true);
+  }, 150));
+
+  // The section is not in the document during its first render and has no width yet, so
+  // we lay the map out again once the browser has placed it.
+  function drawMap(retried) {
+    if (!map.clientWidth && !retried) requestAnimationFrame(() => drawMap(true));
+    mapWidth = map.clientWidth || 1100;
+    map.replaceChildren(directoryMap(model, view, state.focus, state.metric, mapWidth, focus));
+  }
 
   function focus(node) {
     state.focus = node;
@@ -1026,6 +1231,7 @@ function renderDirectories(model, view) {
       "directory",
       "directories") + "; " + num(t.code) + " code lines, " + num(t.program) + " program lines, "
       + bytes(t.bytes) + ".";
+    drawMap(false);
     body.textContent = "";
     const rows = [];
     collect(state.focus, 0, rows);
@@ -1122,6 +1328,88 @@ function renderDirectories(model, view) {
     if (node) focus(node);
   };
   return section;
+}
+
+// The directory map: a squarified treemap of the focused directory's children. Area is
+// the chosen measure and color is the dominant language by code, so large tiles show where
+// the work lives. A directory tile focuses that directory; a file tile opens its details.
+const MAP_TILES = 60;
+const MAP_HEIGHT = 340;
+
+function directoryMap(model, view, node, metric, width, focus) {
+  const value = (item) => (item.totals ? item.totals[metric] : metric === "files" ? 1
+    : item[metric]);
+  const items = Array.from(node.dirs.values()).concat(node.files)
+    .filter((item) => value(item) > 0)
+    .sort((a, b) => value(b) - value(a) || a.name.localeCompare(b.name));
+  if (!items.length || !width) return h("div");
+  const shownItems = items.slice(0, MAP_TILES);
+  const rest = items.slice(MAP_TILES);
+  const values = shownItems.map(value);
+  if (rest.length) values.push(rest.reduce((sum, item) => sum + value(item), 0));
+  const height = width < 640 ? 240 : MAP_HEIGHT;
+  const rects = squarify(values, [0, 0, width, height]);
+  const total = values.reduce((sum, v) => sum + v, 0);
+  const box = h("div", { class: "treemap", role: "group", style: "height:" + height + "px",
+    "aria-label": "Directory map by " + metric });
+  const used = new Map();
+  rects.forEach(([x, y, w, hgt], index) => {
+    const item = shownItems[index];
+    const language = item ? (item.totals ? dominantLanguage(item) : item.language) : null;
+    const color = language ? languageColor(model, language) : "var(--s-other)";
+    if (language) used.set(language, color);
+    const name = item ? shown(item.name) + (item.totals ? "/" : "")
+      : plural(rest.length, "more item");
+    const amount = num(values[index]) + " " + metric + " (" + percent(values[index], total) + ")";
+    const label = name + ": " + amount + (language ? ", mostly " + language : "");
+    const tile = h(item ? "button" : "div", { class: "tile" + (w < 72 || hgt < 40 ? " tiny" : ""),
+      type: item ? "button" : null, title: label, "aria-label": label,
+      style: "left:" + (100 * x / width).toFixed(3) + "%;top:" + (100 * y / height).toFixed(3)
+        + "%;width:" + (100 * w / width).toFixed(3) + "%;height:" + (100 * hgt / height).toFixed(3)
+        + "%;--tile:" + color,
+      onclick: item ? () => (item.totals ? focus(item) : view.file(item)) : null },
+    h("span", { class: "tile-name", text: name }), h("span", { class: "tile-value",
+      text: num(values[index]) }));
+    box.appendChild(tile);
+  });
+  const legend = h("ul", { class: "legend" });
+  let others = false;
+  for (const [language, color] of used) {
+    if (!model.colors.has(language)) {
+      others = true;
+      continue;
+    }
+    legend.appendChild(h("li", null, h("span", { class: "swatch", style: "background:" + color }),
+      language));
+  }
+  if (others) {
+    legend.appendChild(h("li", null, h("span", { class: "swatch",
+      style: "background:var(--s-other)" }), "Other languages"));
+  }
+  return h("div", null, box, h("p", { class: "note", text: "Area shows " + metric
+    + "; color shows the dominant language by code. Select a directory to look inside it." }),
+  legend);
+}
+
+// The language with the most code below a directory, computed once per directory.
+function dominantLanguage(node) {
+  if (node.dominant !== undefined) return node.dominant;
+  const code = new Map();
+  const pending = [node];
+  while (pending.length) {
+    const next = pending.pop();
+    for (const file of next.files) {
+      code.set(file.language, (code.get(file.language) || 0) + file.code);
+    }
+    for (const child of next.dirs.values()) pending.push(child);
+  }
+  let best = null;
+  for (const [language, lines] of code) {
+    if (lines > 0 && (!best || lines > code.get(best) || (lines === code.get(best)
+      && language < best))) best = language;
+  }
+  node.dominant = best;
+  return best;
 }
 
 function noteRow(text) {
@@ -1326,13 +1614,15 @@ function renderEstimate(model) {
   const attempts = e.expected_attempts;
   const total = d.budget.total;
   const lines = ai.program_lines;
-  section.appendChild(h("div", { class: "metrics" },
-    metric("Total scenario", money(total), "USD, " + fixed(attempts, 2) + " expected attempts",
-      "primary"),
+  const perAttempt = ai.implementation_usd_per_attempt + ai.checks_usd_per_attempt
+    + ai.tools_usd_per_attempt;
+  section.appendChild(metrics(
+    metric("Total scenario", moneyShort(total), moneyNote(total, "USD, " + fixed(attempts, 2)
+      + " expected attempts"), "primary"),
     metric("Priced program lines", num(lines), ai.scope || ""),
     metric("Per program line", lines ? money(total / lines) : "-", "total / priced lines"),
-    metric("AI per attempt", money(ai.implementation_usd_per_attempt + ai.checks_usd_per_attempt
-      + ai.tools_usd_per_attempt), "implementation, checks, tools"),
+    metric("AI per attempt", moneyShort(perAttempt), moneyNote(perAttempt,
+      "implementation, checks, tools")),
     metric("Human hours per attempt", fixed(e.hours_per_attempt, 2),
       "at " + money(a.hourly_cost) + "/hour", "secondary")));
   if (d.budget.partial_scope) {
@@ -1516,7 +1806,7 @@ function renderChange(model, view) {
     : "No pending checks", pending.length ? "warn" : "ok")));
   section.appendChild(h("p", { class: "callout info" }, h("strong", { text: "Context " }),
     shown(m.context)));
-  section.appendChild(h("div", { class: "metrics" },
+  section.appendChild(metrics(
     metric("Seeds", num(m.seeds.length), "changed artifacts", "secondary"),
     metric("Affected", num(m.affected.length), "of " + plural(m.artifacts.length, "artifact"),
       "primary"),
@@ -1771,7 +2061,7 @@ function renderComparison(model, view) {
   const kinds = new Map();
   for (const row of c.files) kinds.set(row[1], (kinds.get(row[1]) || 0) + 1);
   const delta = (x, y) => (y - x > 0 ? "+" : "") + num(y - x);
-  section.appendChild(h("div", { class: "metrics" },
+  section.appendChild(metrics(
     metric("Changed files", num(c.files.length), Array.from(kinds).map(([k, n]) => num(n) + " "
       + k).join(", ") || "none", "primary"),
     metric("Files", num(model.files.length), delta(c.baseline_files, model.files.length)
@@ -1843,7 +2133,7 @@ function renderNotices(model) {
   section.appendChild(sectionHead("Coverage and notices", "What the selection left out, and "
     + "why. An incomplete selection makes every total a lower bound."));
   const s = d.skipped;
-  section.appendChild(h("div", { class: "metrics" },
+  section.appendChild(metrics(
     metric("Notices", num(d.notices.length), "coverage warnings", d.notices.length ? "secondary"
       : ""),
     metric("Unsupported files", num(d.unsupported_files), "no language policy"),
@@ -1934,6 +2224,434 @@ function renderAppendix(model) {
       onclick: () => download("ccm-files.csv", "text/csv", filesCsv(model.files)) })));
   return section;
 }
+// Insight sections: the fused review ranking, duplication, risk signals, code evolution,
+// Git changes, co-change history and semantic matches. Each section renders only when
+// its analysis ran. The summary report shows the first rows; --technical shows all.
+
+const SUMMARY_ROWS = 10;
+
+const CHANNEL_INFO = {
+  size: ["Change size", "lines added and removed by this change", "Git comparison"],
+  churn: ["Churn", "commits that touched the file", "--evolution N"],
+  rework: ["Rework", "percent of changed lines that were short-lived, restored or renamed back",
+    "--evolution N"],
+  duplication: ["Duplication", "code lines shared with an exact clone", "--quality"],
+  risk: ["Risk signals", "weighted signals: high 8, medium 3, low 1", "--quality"],
+  coupling: ["Coupling", "usual co-change partners left unchanged", "--history N"],
+  semantic: ["Semantic", "near-duplicate regions found by embeddings", "--semantic"],
+};
+
+const SEVERITY_TONE = { high: "bad", medium: "warn", low: "affected", info: "" };
+const SEVERITY_ORDER = { high: 0, medium: 1, low: 2, info: 3 };
+
+// Rows to show: all in the detailed report, the first few in the summary.
+function limitRows(model, rows) {
+  return model.detailed ? rows : rows.slice(0, SUMMARY_ROWS);
+}
+
+function moreNote(model, total, noun) {
+  if (model.detailed || total <= SUMMARY_ROWS) return null;
+  return h("p", { class: "note", text: "Showing " + SUMMARY_ROWS + " of " + num(total) + " "
+    + noun + ". Run with --technical for the detailed report." });
+}
+
+function pathCell(model, view, path) {
+  const file = model.byPath.get(path);
+  if (!file) return h("span", { class: "path" }, shown(path));
+  return h("button", { class: "link path", type: "button", text: path,
+    onclick: (event) => { event.stopPropagation(); view.file(file); } });
+}
+
+function gitPath(value) {
+  return typeof value === "string" ? value : "hex:" + value.hex;
+}
+
+// A concern on the 0..scale integer scale as a short bar with its percent.
+function concernBar(value, scale, title) {
+  const share = scale > 0 ? value / scale : 0;
+  return h("span", { class: "concern", title: title || "" },
+    h("span", { class: "concern-bar", role: "presentation" },
+      h("span", { style: "width:" + (100 * share).toFixed(1) + "%" })),
+    h("span", { class: "concern-value", text: value ? Math.round(100 * share) + "%" : "-" }));
+}
+
+// ---------------------------------------------------------------------------------------
+
+function renderAttention(model, view) {
+  const a = model.data.attention;
+  const section = h("section", { id: "attention" });
+  section.appendChild(sectionHead("Review first", "Every analysis that ran, fused per file. "
+    + "A higher score means more independent reasons to look. It is a pointer for review, "
+    + "not a defect probability."));
+  const active = a.channels.filter((c) => c.active);
+  const chips = h("div", { class: "chips" });
+  for (const c of a.channels) {
+    const info = CHANNEL_INFO[c.name];
+    chips.appendChild(h("span", { class: "chip" + (c.active ? " ok" : ""),
+      title: c.active ? info[1] : "Not measured; add " + info[2],
+      text: info[0] + (c.active ? "" : " (not run)") }));
+  }
+  section.appendChild(chips);
+  const rows = a.files.map(([path, score, raw, concerns]) => ({ path, score, raw, concerns }));
+  const columns = [
+    { key: "path", label: "File", value: (r) => r.path,
+      cell: (r) => pathCell(model, view, r.path) },
+    { key: "score", label: "Fused", num: true, value: (r) => r.score,
+      cell: (r) => concernBar(Math.round(r.score * a.scale), a.scale) },
+  ];
+  a.channels.forEach((c, i) => {
+    if (!c.active) return;
+    columns.push({ key: c.name, label: CHANNEL_INFO[c.name][0], num: true, narrow: true,
+      value: (r) => r.concerns[i], cell: (r) => concernBar(r.concerns[i], a.scale,
+        num(r.raw[i]) + " " + CHANNEL_INFO[c.name][1]) });
+  });
+  const table = dataTable({ label: "Files to review first", rows: limitRows(model, rows),
+    sort: "score", columns, pageSize: model.detailed ? 25 : 0,
+    onRow: (r) => attentionDetail(model, view, a, r),
+    empty: active.length ? "No file shows any concern." : "No analysis ran." });
+  section.appendChild(table.el);
+  append(section, [moreNote(model, rows.length, "files")]);
+  section.appendChild(h("p", { class: "note", text: "Each channel maps its raw count x to "
+    + "w * x / (x + k) on a 0..1 scale; the fused score is 1 - product of (1 - channel). "
+    + "The order of channels and any analysis that did not run cannot change it (CMD 0014)." }));
+  return section;
+}
+
+function attentionDetail(model, view, a, row) {
+  const body = h("tbody");
+  a.channels.forEach((c, i) => {
+    const info = CHANNEL_INFO[c.name];
+    body.appendChild(h("tr", null, h("td", { class: "l", text: info[0] }),
+      h("td", { class: "l", text: c.active ? num(row.raw[i]) + " " + info[1]
+        : "not run (" + info[2] + ")" }),
+      h("td", null, concernBar(row.concerns[i], a.scale))));
+  });
+  const content = h("div", null,
+    h("p", null, "Fused concern ", h("strong", { text: Math.round(row.score * 100) + "%" })),
+    h("table", null, h("thead", null, h("tr", null, h("th", { class: "l", text: "Channel" }),
+      h("th", { class: "l", text: "Evidence" }), h("th", { text: "Concern" }))), body));
+  const extra = fileInsights(model, row.path);
+  if (extra) content.appendChild(extra);
+  const file = model.byPath.get(row.path);
+  if (file) {
+    content.appendChild(h("div", { class: "actions" }, h("button", { class: "btn",
+      type: "button", text: "Open file", onclick: () => view.file(file) })));
+  }
+  showDetail(row.path, "Why this file", content);
+}
+
+// Clones, signals and history of one file, for the detail panels.
+function fileInsights(model, path) {
+  const parts = [];
+  const q = model.data.quality;
+  if (q && q.status !== "disabled" && q.status !== "failed") {
+    const index = q.files.findIndex((f) => f[0] === path);
+    if (index >= 0) {
+      const classes = q.clones.classes.filter((c) => c[1].some((o) => o[0] === index));
+      for (const c of classes.slice(0, 5)) {
+        const others = c[1].filter((o) => o[0] !== index).map((o) => q.files[o[0]][0] + ":"
+          + o[1] + "-" + o[2]);
+        parts.push(["Clone, " + num(c[0]) + " lines", others.join(", ") || "within this file"]);
+      }
+      for (const s of q.signals.filter((s) => s[0] === index).slice(0, 8)) {
+        const rule = q.rules[s[1]];
+        parts.push(["Line " + num(s[2]), rule[1] + " (" + rule[2] + ")"]);
+      }
+    }
+  }
+  const e = model.data.git && model.data.git.evolution;
+  if (e && e.paths) {
+    const p = e.paths.find((x) => gitPath(x.path) === path);
+    if (p) {
+      parts.push(["History", num(p.commits) + " commits, longest run " + num(p.streak)
+        + ", +" + num(p.added) + " -" + num(p.removed)]);
+      if (p.short_lived + p.restored) {
+        parts.push(["Rework", num(p.short_lived) + " short-lived, " + num(p.restored)
+          + " restored lines"]);
+      }
+      if (p.renames) {
+        parts.push(["Renames", num(p.renames) + " (" + num(p.reversals) + " reversed): "
+          + p.examples.map((x) => x[0] + " -> " + x[1]).join(", ")]);
+      }
+    }
+  }
+  return parts.length ? h("div", null, h("h3", { text: "Evidence" }), facts(parts)) : null;
+}
+
+// ---------------------------------------------------------------------------------------
+
+function renderDuplication(model, view) {
+  const q = model.data.quality;
+  const section = h("section", { id: "duplication" });
+  section.appendChild(sectionHead("Duplication", "Exact clones of at least "
+    + q.clones.min_lines + " code lines, after whitespace is normalized. Comments and blank "
+    + "lines are ignored."));
+  const duplicated = q.files.reduce((sum, f) => sum + f[3], 0);
+  section.appendChild(metrics(
+    metric("Clone classes", num(q.clones.classes.length), q.clones.truncated
+      ? "more exist; the list is capped" : "groups of identical regions", "primary"),
+    metric("Duplicated code", num(duplicated), percent(duplicated, q.code_lines)
+      + " of " + num(q.code_lines) + " code lines"),
+    metric("Files analysed", num(q.analysed), "program source")));
+  const rows = q.clones.classes.map((c, i) => ({ id: i, lines: c[0], occurrences: c[1],
+    weight: c[0] * (c[1].length - 1) }));
+  const place = (o) => q.files[o[0]][0] + ":" + o[1] + "-" + o[2];
+  const table = dataTable({ label: "Clone classes", rows: limitRows(model, rows),
+    sort: "weight", pageSize: model.detailed ? 25 : 0,
+    onRow: (r) => cloneDetail(model, view, q, r), empty: "No duplicated code was found.",
+    columns: [
+      { key: "lines", label: "Lines", num: true, value: (r) => r.lines },
+      { key: "count", label: "Copies", num: true, value: (r) => r.occurrences.length },
+      { key: "weight", label: "Redundant", num: true, value: (r) => r.weight },
+      { key: "where", label: "Locations", cell: (r) => h("span", { class: "places" },
+        r.occurrences.slice(0, 3).map((o) => h("span", { class: "path", text: place(o) })),
+        r.occurrences.length > 3 ? h("small", { text: "and " + (r.occurrences.length - 3)
+          + " more" }) : null) },
+    ] });
+  section.appendChild(table.el);
+  append(section, [moreNote(model, rows.length, "clone classes")]);
+  return section;
+}
+
+function cloneDetail(model, view, q, row) {
+  const list = h("ul", { class: "plain-list" });
+  for (const o of row.occurrences) {
+    const path = q.files[o[0]][0];
+    list.appendChild(h("li", null, pathCell(model, view, path),
+      h("span", { text: "  lines " + o[1] + "-" + o[2] })));
+  }
+  showDetail(num(row.lines) + " duplicated lines", num(row.occurrences.length) + " copies",
+    h("div", null, list, h("p", { class: "note", text: "Extract the shared code into one "
+      + "function or module when the copies must change together." })));
+}
+
+// ---------------------------------------------------------------------------------------
+
+function renderSignals(model, view) {
+  const q = model.data.quality;
+  const section = h("section", { id: "signals" });
+  section.appendChild(sectionHead("Risk signals", "Lexical patterns that often precede "
+    + "security defects: dangerous calls, weak hashes, disabled certificate checks and "
+    + "hard-coded secrets. They are pointers for review, not proven vulnerabilities; "
+    + "secret values are never shown."));
+  const counts = { high: 0, medium: 0, low: 0, info: 0 };
+  for (const s of q.signals) counts[q.rules[s[1]][2]] += 1;
+  section.appendChild(metrics(
+    metric("High", num(counts.high), "code execution, deserialization, secrets",
+      counts.high ? "bad" : null),
+    metric("Medium", num(counts.medium), "commands, injection, TLS"),
+    metric("Low", num(counts.low), "weak hashes and memory tricks"),
+    metric("Informational", num(counts.info), "unsafe blocks to audit")));
+  const rows = q.signals.map((s) => ({ file: q.files[s[0]][0], rule: q.rules[s[1]],
+    line: s[2], column: s[3], label: s[4] }));
+  rows.sort((a, b) => SEVERITY_ORDER[a.rule[2]] - SEVERITY_ORDER[b.rule[2]]
+    || a.file.localeCompare(b.file) || a.line - b.line);
+  const table = dataTable({ label: "Risk signals", rows: limitRows(model, rows),
+    pageSize: model.detailed ? 50 : 0, empty: "No risk signal was found.",
+    onRow: (r) => showDetail(r.rule[1], r.file + ":" + r.line, h("div", null,
+      facts([["Severity", r.rule[2]], ["Rule", r.rule[0]], ["Matched", r.label],
+        ["CWE", r.rule[3] ? "CWE-" + r.rule[3] : "-"], ["Hint", r.rule[4]]]))),
+    columns: [
+      { key: "severity", label: "Severity", value: (r) => SEVERITY_ORDER[r.rule[2]],
+        cell: (r) => tag(r.rule[2], SEVERITY_TONE[r.rule[2]]) },
+      { key: "title", label: "Signal", value: (r) => r.rule[1], cell: (r) => r.rule[1] },
+      { key: "file", label: "Location", value: (r) => r.file,
+        cell: (r) => h("span", { class: "path", text: r.file + ":" + r.line }) },
+      { key: "label", label: "Matched", value: (r) => r.label, narrow: true },
+    ] });
+  section.appendChild(table.el);
+  append(section, [moreNote(model, rows.length, "signals")]);
+  return section;
+}
+
+// ---------------------------------------------------------------------------------------
+
+function renderEvolution(model, view) {
+  const e = model.data.git.evolution;
+  const section = h("section", { id: "evolution" });
+  section.appendChild(sectionHead("Evolution", "How the program files changed over "
+    + num(e.window.commits) + " first-parent commits. Rework counts lines that were added and "
+    + "removed again, or removed and restored; a reversed rename changes an identifier "
+    + "and later changes it back."));
+  const sum = (key) => e.paths.reduce((total, p) => total + p[key], 0);
+  const flips = e.paths.filter((p) => p.reversals > 0).length;
+  section.appendChild(metrics(
+    metric("Commits", num(e.window.commits), num(e.window.merges) + " merges", "primary"),
+    metric("Files touched", num(e.window.paths), "program files"),
+    metric("Short-lived lines", num(sum("short_lived")), "added, then removed"),
+    metric("Restored lines", num(sum("restored")), "removed, then added back"),
+    metric("Rename reversals", num(sum("reversals")), plural(flips, "file") + " flip-flop",
+      flips ? "warn" : null)));
+  append(section, [commitChart(e)]);
+  const rows = e.paths.map((p) => Object.assign({ name: gitPath(p.path),
+    rework: p.short_lived + p.restored }, p));
+  const table = dataTable({ label: "Files by commits", rows: limitRows(model, rows),
+    sort: "commits", pageSize: model.detailed ? 25 : 0, empty: "No program file changed.",
+    rowClass: (r) => (r.reversals ? "flag" : ""),
+    columns: [
+      { key: "name", label: "File", value: (r) => r.name,
+        cell: (r) => h("span", null, pathCell(model, view, r.name),
+          r.reversals ? tag("flip-flop", "warn") : null) },
+      { key: "commits", label: "Commits", num: true, value: (r) => r.commits },
+      { key: "streak", label: "Longest run", num: true, value: (r) => r.streak, narrow: true },
+      { key: "added", label: "Added", num: true, value: (r) => r.added, narrow: true },
+      { key: "removed", label: "Removed", num: true, value: (r) => r.removed, narrow: true },
+      { key: "rework", label: "Rework", num: true, value: (r) => r.rework },
+      { key: "renames", label: "Renames", num: true, value: (r) => r.renames,
+        cell: (r) => r.renames ? num(r.renames) + (r.reversals ? " (" + num(r.reversals)
+          + " back)" : "") : "-", title: (r) => r.examples.map((x) => x[0] + " -> "
+          + x[1]).join(", ") },
+    ] });
+  section.appendChild(table.el);
+  append(section, [moreNote(model, rows.length, "files")]);
+  return section;
+}
+
+// Lines added (up) and removed (down) per commit, oldest on the left.
+function commitChart(e) {
+  const commits = e.commits.slice().reverse();
+  if (!commits.length) return null;
+  const width = 1000;
+  const height = 160;
+  const middle = height / 2;
+  const most = Math.max(1, ...commits.map((c) => Math.max(c[4], c[5])));
+  const step = width / commits.length;
+  const bar = Math.max(1, step - 2);
+  const scale = (v) => (middle - 6) * Math.sqrt(v / most);
+  const chart = svg("svg", { viewBox: "0 0 " + width + " " + height, class: "commits",
+    role: "img", preserveAspectRatio: "none",
+    "aria-label": "Lines added and removed per commit, oldest first" });
+  chart.appendChild(svg("line", { x1: 0, x2: width, y1: middle, y2: middle,
+    class: "axis" }));
+  commits.forEach((c, i) => {
+    const x = i * step + (step - bar) / 2;
+    const title = c[0].slice(0, 12) + (c[1] ? " " + new Date(c[1] * 1000).toISOString()
+      .slice(0, 10) : "") + ": +" + num(c[4]) + " -" + num(c[5]) + " in " + plural(c[3], "file");
+    const group = svg("g", null, svg("title", { text: title }));
+    group.appendChild(svg("rect", { x, width: bar, y: middle - scale(c[4]),
+      height: Math.max(0, scale(c[4])), class: "added" }));
+    group.appendChild(svg("rect", { x, width: bar, y: middle, height: Math.max(0,
+      scale(c[5])), class: "removed" }));
+    chart.appendChild(group);
+  });
+  return h("figure", { class: "chart" }, chart, h("figcaption", null,
+    h("ul", { class: "legend" },
+      h("li", null, h("span", { class: "swatch", style: "background:var(--s1)" }),
+        "Lines added"),
+      h("li", null, h("span", { class: "swatch", style: "background:var(--s2)" }),
+        "Lines removed"),
+      h("li", { text: "Oldest commit on the left; bar height is the square root of lines." }))));
+}
+
+// ---------------------------------------------------------------------------------------
+
+function renderGitChanges(model, view) {
+  const g = model.data.git;
+  const section = h("section", { id: "git" });
+  const files = g.diff.files;
+  section.appendChild(sectionHead("Git changes", "Stored Git objects compared without a "
+    + "checkout: " + shortId(g.left_commit || g.left) + " to " + shortId(g.right_commit
+      || g.right) + ". Edits are minimal line scripts; renames pair identical content."));
+  let added = 0;
+  let removed = 0;
+  for (const f of files) {
+    added += f.code_comment_blank[1].reduce((s, v) => s + v, 0);
+    removed += f.code_comment_blank[0].reduce((s, v) => s + v, 0);
+  }
+  section.appendChild(metrics(
+    metric("Changed paths", num(files.length), g.diff.unavailable ? num(g.diff.unavailable)
+      + " beyond the edit bound" : "all edits computed", "primary"),
+    metric("Lines added", "+" + num(added), "code, comments and blanks"),
+    metric("Lines removed", "-" + num(removed), "code, comments and blanks"),
+    metric("Renames", num(files.filter((f) => f.renamed_from).length), "identical content")));
+  const rows = files.map((f) => ({ path: gitPath(f.path), kind: f.kind, from: f.renamed_from,
+    plus: f.code_comment_blank[1][0], minus: f.code_comment_blank[0][0],
+    hunks: f.hunk_count, lines: f.lines }));
+  const table = dataTable({ label: "Changed paths", rows: limitRows(model, rows),
+    sort: "plus", pageSize: model.detailed ? 50 : 0, empty: "No stored path changed.",
+    columns: [
+      { key: "path", label: "Path", value: (r) => r.path, cell: (r) => h("span", null,
+        pathCell(model, view, r.path), r.from ? h("small", { text: " from "
+          + gitPath(r.from) }) : null) },
+      { key: "kind", label: "Kind", value: (r) => r.kind, cell: (r) => tag(r.kind,
+        r.kind === "edit-limit" ? "warn" : "affected") },
+      { key: "plus", label: "Code +", num: true, value: (r) => r.plus },
+      { key: "minus", label: "Code -", num: true, value: (r) => r.minus },
+      { key: "hunks", label: "Hunks", num: true, value: (r) => r.hunks, narrow: true },
+      { key: "size", label: "Lines", num: true, narrow: true, value: (r) => r.lines[1],
+        cell: (r) => num(r.lines[0]) + " -> " + num(r.lines[1]) },
+    ] });
+  section.appendChild(table.el);
+  append(section, [moreNote(model, rows.length, "paths")]);
+  return section;
+}
+
+function shortId(id) {
+  return id ? String(id).replace(/^.*:/, "").slice(0, 12) : "-";
+}
+
+function renderHistory(model, view) {
+  const hist = model.data.git.history;
+  const section = h("section", { id: "history" });
+  const shown = hist.pairs.length < hist.pairs_total ? " The page keeps the "
+    + num(hist.pairs.length) + " strongest of " + num(hist.pairs_total)
+    + " pairs; the JSON report lists all." : "";
+  section.appendChild(sectionHead("Co-change history", "Files that changed together with a "
+    + "changed file in " + num(hist.window.commits) + " earlier first-parent commits. "
+    + "History suggests; it never adds a dependency or a required check." + shown));
+  const rows = hist.pairs.map((p) => ({ source: gitPath(p.source), target: gitPath(p.target),
+    joint: p.joint, share: p.joint / Math.max(1, p.source_commits) }));
+  const table = dataTable({ label: "Co-changed files", rows: limitRows(model, rows),
+    sort: "joint", pageSize: model.detailed ? 50 : 0, empty: "No co-change was observed.",
+    columns: [
+      { key: "source", label: "Changed file", value: (r) => r.source,
+        cell: (r) => pathCell(model, view, r.source) },
+      { key: "target", label: "Usually with", value: (r) => r.target,
+        cell: (r) => pathCell(model, view, r.target) },
+      { key: "joint", label: "Together", num: true, value: (r) => r.joint },
+      { key: "share", label: "Share", num: true, value: (r) => r.share,
+        cell: (r) => h("span", { class: "share" }, bar(r.share, 1), h("span",
+          { text: Math.round(100 * r.share) + "%" })) },
+    ] });
+  section.appendChild(table.el);
+  append(section, [moreNote(model, rows.length, "pairs")]);
+  return section;
+}
+
+function renderRetrieval(model, view) {
+  const r = model.data.git.retrieval;
+  const section = h("section", { id: "semantic" });
+  section.appendChild(sectionHead("Semantic matches", "Code and tests whose meaning is close "
+    + "to the changed regions, found by a local embedding model (" + r.space.model + ", "
+    + r.space.dimension + " dimensions). Matches suggest where to look; they prove nothing."));
+  section.appendChild(metrics(
+    metric("Matches", num(r.matches.length), "best regions per changed span", "primary"),
+    metric("Queries", num(r.queries), "changed regions"),
+    metric("Candidates", num(r.documents), num(r.cache_hits) + " from the vector cache"),
+    metric("Skipped", num(r.skipped.length + r.unavailable), "regions over the token limit")));
+  const rows = r.matches.map((m) => ({ source: gitPath(m.source.path), sb: m.source.bytes,
+    target: gitPath(m.target.path), tb: m.target.bytes, score: m.score }));
+  const range = (b) => " bytes " + num(b[0]) + "-" + num(b[1]);
+  const table = dataTable({ label: "Semantic matches", rows: limitRows(model, rows),
+    sort: "score", pageSize: model.detailed ? 50 : 0, empty: "No match was found.",
+    columns: [
+      { key: "source", label: "Changed", value: (x) => x.source, cell: (x) => h("span", null,
+        pathCell(model, view, x.source), h("small", { text: range(x.sb) })) },
+      { key: "target", label: "Related", value: (x) => x.target, cell: (x) => h("span", null,
+        pathCell(model, view, x.target), h("small", { text: range(x.tb) })) },
+      { key: "score", label: "Similarity", num: true, value: (x) => x.score,
+        cell: (x) => h("span", { class: "share" }, bar(Math.max(0, x.score), 1),
+          h("span", { text: fixed(x.score, 3) })) },
+    ] });
+  section.appendChild(table.el);
+  append(section, [moreNote(model, rows.length, "matches")]);
+  return section;
+}
+
+// Whether an optional analysis ran and left a result to show.
+function ran(part) {
+  return Boolean(part) && part.status !== "disabled" && part.status !== "failed";
+}
 // Starts the report: reads the data island, renders every section, and connects the
 // drill-down links between them.
 
@@ -1974,24 +2692,68 @@ function boot() {
       return fileContext(model, view, file);
     },
   };
-  const sections = [
-    ["overview", "Overview", null, renderOverview],
-    ["languages", "Languages", model.languageRows.length, renderLanguages],
-    ["directories", "Directories", countDirs(model.tree), renderDirectories],
-    ["files", "Files", model.files.length, renderFiles],
-  ];
+  // --html is the summary report; --html --technical is the detailed report.
+  model.detailed = Boolean(data.technical);
+  const g = data.git;
+  const sections = [["overview", "Overview", null, renderOverview]];
+  if (data.attention) {
+    sections.push(["attention", "Review first", data.attention.files.length, renderAttention]);
+  }
+  if (g) sections.push(["git", "Git", g.diff.files.length, renderGitChanges]);
+  sections.push(["languages", "Languages", model.languageRows.length, renderLanguages]);
+  sections.push(["directories", "Directories", countDirs(model.tree), renderDirectories]);
+  if (model.detailed) sections.push(["files", "Files", model.files.length, renderFiles]);
+  if (g && ran(g.evolution)) {
+    sections.push(["evolution", "Evolution", g.evolution.window.commits, renderEvolution]);
+  }
+  if (ran(data.quality)) {
+    sections.push(["duplication", "Duplication", data.quality.clones.classes.length,
+      renderDuplication]);
+    sections.push(["signals", "Signals", data.quality.signals.length, renderSignals]);
+  }
+  if (g && ran(g.history)) {
+    sections.push(["history", "History", g.history.pairs_total, renderHistory]);
+  }
+  if (g && ran(g.retrieval)) {
+    sections.push(["semantic", "Semantic", g.retrieval.matches.length, renderRetrieval]);
+  }
   if (data.budget) sections.push(["estimate", "Estimate", null, renderEstimate]);
   if (data.model) sections.push(["change", "Change", data.model.affected.length, renderChange]);
-  if (data.comparison) {
+  if (data.comparison && (model.detailed || !g)) {
     sections.push(["comparison", "Comparison", data.comparison.files.length, renderComparison]);
   }
+  const failed = failures(data);
+  if (failed.length) {
+    sections.push(["unavailable", "Unavailable", failed.length, (m) => renderFailed(failed)]);
+  }
   sections.push(["notices", "Coverage", data.notices.length, renderNotices]);
-  sections.push(["appendix", "Appendix", null, renderAppendix]);
+  if (model.detailed) sections.push(["appendix", "Appendix", null, renderAppendix]);
   app.textContent = "";
   for (const [, , , render] of sections) app.appendChild(render(model, view));
   renderNav(sections);
   themeToggle();
   follow(model, view);
+}
+
+// Optional analyses that were requested but failed, as [title, part] pairs.
+function failures(data) {
+  const parts = [["Quality", data.quality]];
+  if (data.git) {
+    parts.push(["Co-change history", data.git.history], ["Evolution", data.git.evolution],
+      ["Semantic retrieval", data.git.retrieval]);
+  }
+  return parts.filter(([, part]) => part && part.status === "failed");
+}
+
+function renderFailed(failed) {
+  const section = h("section", { id: "unavailable" });
+  section.appendChild(sectionHead("Unavailable analyses", "These analyses were requested "
+    + "but could not finish. The rest of the report is unaffected."));
+  for (const [title, part] of failed) {
+    section.appendChild(h("div", { class: "callout warn" }, h("strong", { text: title + ": " }),
+      part.message, h("br"), h("small", { text: part.hint })));
+  }
+  return section;
 }
 
 // Records the open drill-down in the address, so a link can reopen it.

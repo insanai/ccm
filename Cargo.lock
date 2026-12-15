@@ -191,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "ccm"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-ai",
  "ccm-candle",
@@ -208,18 +208,18 @@ dependencies = [
 
 [[package]]
 name = "ccm-ai"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-core",
 ]
 
 [[package]]
 name = "ccm-art"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 
 [[package]]
 name = "ccm-candle"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -230,22 +230,22 @@ dependencies = [
 
 [[package]]
 name = "ccm-clones"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-core",
 ]
 
 [[package]]
 name = "ccm-core"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 
 [[package]]
 name = "ccm-digest"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 
 [[package]]
 name = "ccm-embed"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-core",
  "ccm-digest",
@@ -253,11 +253,11 @@ dependencies = [
 
 [[package]]
 name = "ccm-evidence"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 
 [[package]]
 name = "ccm-git"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-core",
  "ccm-digest",
@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "ccm-project"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-core",
  "ccm-scan",
@@ -276,14 +276,14 @@ dependencies = [
 
 [[package]]
 name = "ccm-scan"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-core",
 ]
 
 [[package]]
 name = "ccm-semantic"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-ai",
  "ccm-core",
@@ -292,7 +292,7 @@ dependencies = [
 
 [[package]]
 name = "ccm-signals"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 
 [[package]]
 name = "cfg-if"
@@ -2561,7 +2561,7 @@ checksum = "f17a85883d4e6d00e8a97c586de764dabcc06133f7f1d55dce5cdc070ad7fe59"
 
 [[package]]
 name = "xtask"
-version = "1.0.0-beta.3"
+version = "1.0.0-rc.1"
 dependencies = [
  "ccm-digest",
 ]
