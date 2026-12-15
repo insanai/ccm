@@ -65,10 +65,13 @@ The ordinary publication command remains ``guidedog ssg build`` and works from t
 
 ``guidedog serve`` previews one project, such as ``docs/book`` or ``docs/cmd``.
 It cannot preview the whole website: ``docs`` has no root document of its own, and the home page's ``mount://`` links resolve only when ``guidedog ssg build`` assembles every mount.
-For a live preview of the assembled site we run ``cargo xtask serve``.
+For a live preview of the assembled site we run ``cargo xtask site-serve``.
+We can also use the aliases ``serve-site`` and ``serve``.
 It builds the site, including the PDF book, with ``guidedog ssg build docs``, serves ``docs/_build/site`` at ``http://127.0.0.1:8000/``, and rebuilds when a file under ``docs`` or ``assets`` changes.
 Guidedog caches the PDF, so a rebuild after an edit takes about a second.
 ``--port N`` chooses another port.
+With ``--port 0`` the operating system chooses a free port and we print the resulting URL.
+We add ``--preview`` to include withheld pages in the initial build and each rebuild.
 ``--no-pdf`` skips the PDF for faster rebuilds; Guidedog then leaves the site's PDF links as plain text, because there is no PDF to link to.
 CCM measurement itself invokes none of these documentation tools.
 

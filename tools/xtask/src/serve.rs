@@ -1,4 +1,4 @@
-//! `cargo xtask serve`: builds the whole mounted website and previews it, rebuilding when a
+//! `cargo xtask site-serve`: builds the whole mounted website and previews it, rebuilding when a
 //! source changes.
 //!
 //! `guidedog serve` previews one project at a time. The home page links to the book and
@@ -15,7 +15,39 @@ use std::time::{Duration, SystemTime};
 /// How often we look for changed sources.
 const POLL: Duration = Duration::from_secs(1);
 
-/// Runs `cargo xtask serve [--port N] [--no-pdf]`. We build the PDF book by default,
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Options {
+    port: u16,
+    no_pdf: bool,
+    preview: bool,
+}
+
+impl Options {
+    fn parse(arguments: &[String]) -> Result<Self, String> {
+        let mut options = Self {
+            port: 8000,
+            no_pdf: false,
+            preview: false,
+        };
+        let mut args = arguments.iter();
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--no-pdf" => options.no_pdf = true,
+                "--preview" => options.preview = true,
+                "--port" => {
+                    options.port = args
+                        .next()
+                        .and_then(|value| value.parse().ok())
+                        .ok_or("Use --port with a number from 0 to 65535")?;
+                }
+                _ => return Err(format!("Unknown site option {arg}")),
+            }
+        }
+        Ok(options)
+    }
+}
+
+/// Runs `cargo xtask site-serve [--port N] [--no-pdf] [--preview]`. We build the PDF book by default,
 /// because with `--no-pdf` Guidedog leaves the site's PDF links as plain text.
 /// Guidedog caches the PDF, so a rebuild after an edit takes about a second.
 pub(super) fn run(arguments: &[String]) -> Result<(), String> {
@@ -23,28 +55,22 @@ pub(super) fn run(arguments: &[String]) -> Result<(), String> {
         .join("../..")
         .canonicalize()
         .map_err(|e| e.to_string())?;
-    let port = match arguments.iter().position(|a| a == "--port") {
-        Some(index) => arguments
-            .get(index + 1)
-            .and_then(|p| p.parse::<u16>().ok())
-            .ok_or("Use --port with a number from 1 to 65535")?,
-        None => 8000,
-    };
-    let pdf = !arguments.iter().any(|a| a == "--no-pdf");
+    let options = Options::parse(arguments)?;
     let guidedog = crate::toolchain::require(
         "guidedog",
         "Guidedog builds the mounted website.",
         "Install Guidedog, put it on PATH, and run guidedog --version.",
     )?;
     let site = root.join("docs/_build/site");
-    build(&root, &guidedog, &site, pdf);
-    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| e.to_string())?;
+    build(&root, &guidedog, &site, options);
+    let listener = TcpListener::bind(("127.0.0.1", options.port)).map_err(|e| e.to_string())?;
     println!(
-        "Serving {} at http://127.0.0.1:{port}/ (Ctrl+C to stop)",
-        site.display()
+        "Serving {} at http://{}/ (Ctrl+C to stop)",
+        site.display(),
+        listener.local_addr().map_err(|e| e.to_string())?
     );
     let watched = (root.clone(), site.clone());
-    std::thread::spawn(move || watch(&watched.0, &guidedog, &watched.1, pdf));
+    std::thread::spawn(move || watch(&watched.0, &guidedog, &watched.1, options));
     for stream in listener.incoming().flatten() {
         if let Err(error) = respond(stream, &site) {
             eprintln!("Request failed: {error}");
@@ -54,13 +80,16 @@ pub(super) fn run(arguments: &[String]) -> Result<(), String> {
 }
 
 /// Builds the site; a failed build is reported and the previous output keeps serving.
-fn build(root: &Path, guidedog: &Path, site: &Path, pdf: bool) {
+fn build(root: &Path, guidedog: &Path, site: &Path, options: Options) {
     let mut command = Command::new(guidedog);
     command
         .current_dir(root)
         .args(["ssg", "build", "docs", "--out"])
         .arg(site);
-    if !pdf {
+    if options.preview {
+        command.arg("--preview");
+    }
+    if options.no_pdf {
         command.arg("--no-pdf");
     }
     match command.status() {
@@ -71,14 +100,14 @@ fn build(root: &Path, guidedog: &Path, site: &Path, pdf: bool) {
 }
 
 /// Rebuilds whenever the newest modification time under `docs` or `assets` changes.
-fn watch(root: &Path, guidedog: &Path, site: &Path, pdf: bool) {
+fn watch(root: &Path, guidedog: &Path, site: &Path, options: Options) {
     let mut seen = newest(root);
     loop {
         std::thread::sleep(POLL);
         let now = newest(root);
         if now != seen {
             println!("Sources changed; rebuilding.");
-            build(root, guidedog, site, pdf);
+            build(root, guidedog, site, options);
             seen = newest(root);
         }
     }
@@ -110,7 +139,7 @@ fn newest(root: &Path) -> (Option<SystemTime>, usize) {
     (latest, count)
 }
 
-/// Answers one HTTP GET request with a file from `site`.
+/// Answers one HTTP GET or HEAD request with a file from `site`.
 fn respond(mut stream: TcpStream, site: &Path) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut request = String::new();
@@ -132,6 +161,9 @@ fn respond(mut stream: TcpStream, site: &Path) -> std::io::Result<()> {
          Cache-Control: no-store\r\nConnection: close\r\n\r\n",
         body.len()
     )?;
+    if request.starts_with("HEAD ") {
+        return Ok(());
+    }
     stream.write_all(&body)
 }
 
@@ -189,6 +221,31 @@ fn content_type(path: &Path) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_options() {
+        let args = ["--preview", "--port", "0", "--no-pdf"].map(String::from);
+        assert_eq!(
+            Options::parse(&args),
+            Ok(Options {
+                port: 0,
+                preview: true,
+                no_pdf: true
+            })
+        );
+        assert_eq!(
+            Options::parse(&[]),
+            Ok(Options {
+                port: 8000,
+                preview: false,
+                no_pdf: false
+            })
+        );
+        for invalid in ["--unknown", "--port"] {
+            assert!(Options::parse(&[invalid.into()]).is_err());
+        }
+        assert!(Options::parse(&["--port".into(), "65536".into()]).is_err());
+    }
 
     #[test]
     fn requests_stay_inside_the_site() {

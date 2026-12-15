@@ -16,7 +16,8 @@ const USAGE: &str = concat!(
     " [PAIRS] [PATH]",
     " | corpus [--ccm PATH] [--no-cloc] [--cloc-processes N]",
     " SOURCE DESTINATION | docs [--no-pdf] [--no-screenshots]",
-    " | serve [--port N] [--no-pdf] | assets | cmd13",
+    " | site-serve [--port N] [--no-pdf] [--preview] (aliases: serve-site, serve)",
+    " | assets | cmd13",
     " | showcase [--terminal NAME] NAME=PATH...",
     " | dist TARGET [DIRECTORY] | checksums DIRECTORY | homebrew SHA256SUMS OUTPUT"
 );
@@ -38,7 +39,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         "docs" | "assets" => docs::run(rest, command == "assets"),
         "cmd13" if rest.is_empty() => docs::cmd13(),
         "bench" => bench::run(rest),
-        "serve" => serve::run(rest),
+        "site-serve" | "serve-site" | "serve" => serve::run(rest),
         "corpus" => corpus::run(rest),
         "showcase" => showcase::run(rest),
         "dist" => dist::run(rest),
