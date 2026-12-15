@@ -122,7 +122,10 @@ jobs:
             done < .github/freebsd-rust.sha256
             export PATH="$tools/rust/bin:$PATH"
             rustc --version | grep '^rustc 1\.100\.0 '
-            git config --global --add safe.directory "$PWD"
+            # The VM receives a copy owned by the host runner. Use the VM build
+            # user for this checkout so Gitoxide can read the 26 MB sample report.
+            chown -R "$(id -u)" .git
+            chown "$(id -u)" .
             if [ -n "${RELEASE_TAG:-}" ]; then export CCM_RELEASE_TAG="$RELEASE_TAG"; fi
             cargo test --release --workspace --locked --target x86_64-unknown-freebsd
             cargo build --release --locked -p ccm --target x86_64-unknown-freebsd
