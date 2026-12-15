@@ -15,6 +15,7 @@ homepage = "https://insanai.github.io/ccm/"
 [workspace.dependencies]
 ccm-git = { path = "crates/ccm-git" }
 ccm-digest = { path = "crates/ccm-digest" }
+ccm-evidence = { path = "crates/ccm-evidence" }
 ccm-ai = { path = "crates/ccm-ai" }
 ccm-clones = { path = "crates/ccm-clones" }
 ccm-signals = { path = "crates/ccm-signals" }

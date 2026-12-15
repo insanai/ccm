@@ -248,6 +248,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ccm-evidence"
+version = "1.0.0-beta.3"
+
+[[package]]
 name = "ccm-git"
 version = "1.0.0-beta.3"
 dependencies = [
