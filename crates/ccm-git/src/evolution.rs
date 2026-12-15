@@ -366,6 +366,16 @@ fn renamed(old: &[&[u8]], new: &[&[u8]]) -> Option<(String, String)> {
         }
     }
     let (x, y) = pair?;
+    // A change in digits alone, such as rc1 to rc2, is a version bump, not a rename.
+    let letters = |t: &[u8]| {
+        t.iter()
+            .filter(|b| !b.is_ascii_digit())
+            .copied()
+            .collect::<Vec<_>>()
+    };
+    if letters(x) == letters(y) {
+        return None;
+    }
     Some((
         String::from_utf8_lossy(x).into_owned(),
         String::from_utf8_lossy(y).into_owned(),
@@ -457,6 +467,11 @@ mod tests {
         assert_eq!(rename(b"x = 1", b"x = 2"), None);
         assert_eq!(rename(b"x = a", b"x = a + 1"), None);
         assert_eq!(rename(b"same", b"same"), None);
+        assert_eq!(rename(b"EXTRAVERSION = -rc1", b"EXTRAVERSION = -rc2"), None);
+        assert_eq!(
+            rename(b"v2_table", b"v3_index").map(|p| p.1),
+            Some("v3_index".into())
+        );
     }
 
     #[test]
