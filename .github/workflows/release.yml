@@ -169,7 +169,7 @@ jobs:
             dist/downloads/*.pdf
             dist/downloads/SHA256SUMS
           if-no-files-found: error
-      - name: Publish the tagged beta
+      - name: Publish the tagged release
         if: inputs.tag != '' || startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
