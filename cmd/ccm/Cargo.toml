@@ -24,6 +24,7 @@ ccm-candle = { workspace = true, optional = true }
 ccm-semantic = { workspace = true, optional = true }
 
 [features]
+default = ["git", "semantic"]
 git = ["dep:ccm-git"]
 gitoxide = ["git"]
 semantic = ["dep:ccm-ai", "dep:ccm-embed", "ccm-candle/runtime", "dep:ccm-semantic"]

@@ -103,6 +103,10 @@ fn optional_failure_preserves_baseline_and_pending_precedence() {
     let clean = r.diff(&["HEAD~", "HEAD"]);
     let missing = r.diff(&["HEAD~", "HEAD", "--semantic"]);
     assert_eq!(missing.status.code(), Some(4));
+    #[cfg(feature = "semantic")]
+    assert!(String::from_utf8_lossy(&missing.stdout).contains("\"model-install\""));
+    #[cfg(not(feature = "semantic"))]
+    assert!(String::from_utf8_lossy(&missing.stdout).contains("\"feature-disabled\""));
     let baseline = |o: Output| {
         String::from_utf8(o.stdout)
             .unwrap()
@@ -188,6 +192,7 @@ fn staged_conflict_and_edit_limit() {
 }
 
 /// Runs Git with `input` on standard input and returns its standard output.
+#[cfg(unix)]
 fn git_with_input(dir: &std::path::Path, words: &[&str], input: &[u8]) -> Vec<u8> {
     use std::io::Write;
     use std::process::Stdio;

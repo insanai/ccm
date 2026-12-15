@@ -293,12 +293,12 @@ CCM - source, change, and acceptance intelligence
 Usage: ccm [OPTIONS] [PATH ...]
 
 Optional commands:
-  ccm diff LEFT RIGHT       Compare stored Git trees (git feature)
+  ccm diff LEFT RIGHT       Compare stored Git trees
   ccm diff LEFT...RIGHT     Compare from the unique merge base
   ccm diff --staged         Compare HEAD with the captured index
   --history N               Inspect 1..10000 first-parent commits on the left
   --evolution N             Measure churn, rework and renames over 1..10000 commits
-  --semantic                Retrieve related code with the semantic feature
+  --semantic                Find related code with an installed local model
   --embedding-model NAME    Choose an installed encoder (default embeddinggemma-2)
   --dimension 256|768       Choose vector width (default 768)
   --asymmetric              Use the experimental code retrieval query prefix
