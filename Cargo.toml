@@ -13,7 +13,10 @@ repository = "https://github.com/insanai/ccm"
 homepage = "https://insanai.github.io/ccm/"
 
 [workspace.dependencies]
+ccm-git = { path = "crates/ccm-git" }
 ccm-digest = { path = "crates/ccm-digest" }
+# Optional native object decoding cut the Linux 6.12 comparison from 16-18 s to 11 s.
+gix = { version = "=0.91.0", default-features = false, features = ["revision", "sha1", "sha256"] }
 ccm-core = { path = "crates/ccm-core" }
 ccm-scan = { path = "crates/ccm-scan" }
 ccm-project = { path = "crates/ccm-project" }

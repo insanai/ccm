@@ -1,0 +1,17 @@
+[package]
+name = "ccm-git"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ccm-project.workspace = true
+ccm-scan.workspace = true
+ccm-core.workspace = true
+ccm-digest.workspace = true
+gix.workspace = true
