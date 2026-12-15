@@ -17,6 +17,7 @@ ccm-git = { path = "crates/ccm-git" }
 ccm-digest = { path = "crates/ccm-digest" }
 ccm-ai = { path = "crates/ccm-ai" }
 ccm-embed = { path = "crates/ccm-embed" }
+ccm-semantic = { path = "crates/ccm-semantic" }
 ccm-candle = { path = "crates/ccm-candle" }
 # Optional native object decoding cut the Linux 6.12 comparison from 16-18 s to 11 s.
 gix = { version = "=0.91.0", default-features = false, features = ["revision", "sha1", "sha256"] }
