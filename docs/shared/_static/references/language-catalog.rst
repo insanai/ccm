@@ -4,7 +4,7 @@ Language policies and catalog coverage
 We use native lexical scanners for common languages and mixed documents, with declarative profiles for the wider catalog.
 We keep names, extensions, literal comment markers, and literal quote delimiters separate from the counting engine.
 We do not depend on an installed counter or execute another counter during normal measurement.
-The workspace still has no external crate dependencies.
+The default executable has no external crate dependencies.
 
 The 2026-10-23 compatibility snapshot records 374 scc names, 433 CLOC names, and 97 SLOC extensions.
 The combined registry contains 658 names, formats, and aliases, including CCM's existing policies and model format.

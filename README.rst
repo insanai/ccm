@@ -34,7 +34,7 @@ When we are planning or reviewing a change, CCM goes beyond simple line counting
 
 Every run produces the same underlying analysis at the level of detail we need: a clean terminal summary for daily development, a standalone HTML report for team and stakeholder reviews, and structured JSON, NDJSON, or CSV output for CI pipelines, dashboards, and AI agents.
 
-CCM is written in Rust and has **no external crate dependencies**.
+CCM is written in Rust and the default executable has **no external crate dependencies**.
 It runs entirely on the local machine, never executes the code it scans, and never sends source code or telemetry to an external service.
 
 Features
@@ -143,6 +143,33 @@ A few useful commands
 Color output is automatic on supported terminals, can be disabled by setting a nonempty ``NO_COLOR`` environment variable, or can be forced explicitly with ``--color=always``.
 Running ``ccm --help`` lists all file selection, reporting, cost override, and resource limit options.
 Rather than silently guessing or inventing numbers, CCM explicitly reports unknown file types and any files skipped due to configured limits.
+
+Git comparisons and local retrieval
+-----------------------------------
+
+We enable native Gitoxide comparisons at build time with the ``git`` feature.
+The optional ``semantic`` feature adds CPU inference through Candle.
+Release archives leave both features off.
+
+.. code-block:: sh
+
+   cargo build --locked --release --features git,semantic
+   target/release/ccm diff HEAD~1 HEAD --json
+   target/release/ccm diff --staged
+   target/release/ccm diff main...HEAD --history 100
+   target/release/ccm model install embeddinggemma-2
+   target/release/ccm diff main...HEAD --semantic --test-path tests --json
+
+We compare stored objects without running Git, applying checkout filters or fetching missing history.
+The three-dot form requires one merge base.
+Only explicit model installation uses curl and downloads about 1.52 GB into the user data directory.
+Analysis runs offline.
+We can repeat ``--test-path`` to restrict candidates, choose ``--dimension 256`` or ``768``, try ``--asymmetric`` queries or disable the vector cache with ``--no-cache``.
+
+The terminal and JSON reports keep suggestions separate from verification and cost.
+Status 4 signals partial or failed optional analysis, including unavailable edits.
+Pending checks with ``--fail-on-pending`` take precedence and return 3.
+We use ``ccm -- diff`` or ``ccm -- model`` to scan a directory with a reserved name.
 
 Why a different cost method?
 -----------------------------

@@ -1,6 +1,16 @@
 Changes in CCM
 ===============
 
+Unreleased
+----------
+
+We require Rust 1.100.
+We added optional native Git comparisons and local EmbeddingGemma 2 retrieval.
+The default executable includes neither adapter.
+The first arguments ``diff`` and ``model`` now name commands in every build.
+We scan directories with these names using ``ccm -- diff`` and ``ccm -- model``.
+A partial or failed optional analysis returns 4 unless pending checks require 3.
+
 1.0.0-beta.3 - 2026-10-26
 -------------------------
 

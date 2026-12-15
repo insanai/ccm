@@ -55,7 +55,7 @@ The output writer receives a completed string only after the rendering budget ha
 Few dependencies, explicit tools
 --------------------------------
 
-The runtime workspace uses the Rust standard library and its own small modules.
+The default executable uses the Rust standard library and its own small modules.
 It has no external crate dependencies.
 This choice is useful for distribution, auditability, startup, and controlling the amount of code needed to understand a result.
 It does not require reimplementing a full compiler for every language.

@@ -8,7 +8,7 @@ We do not need an entire private repository to investigate a counting defect.
 Build and check
 ----------------
 
-The workspace has no external crate dependencies.
+The default executable has no external crate dependencies.
 Rust 1.100 is the minimum supported version; release builds use the toolchain named in ``.github/workflows/release.yml``.
 
 .. code-block:: sh
@@ -17,7 +17,13 @@ Rust 1.100 is the minimum supported version; release builds use the toolchain na
    cargo build --workspace --locked
    cargo test --workspace --locked
    cargo clippy --workspace --all-targets --locked -- -D warnings
+   cargo test --workspace --all-features --locked
+   cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
    cargo xtask check --soft-width
+   cargo xtask cmd13
+
+Git fixtures use the installed Git command to create independent test repositories.
+We run the checkpoint test separately after installing the model as described in CMD 0013.
 
 Public library items have documentation.
 Functions have at most 70 logical lines, files at most 1,408 lines, and Rust lines at most 99 columns in the strict check.
