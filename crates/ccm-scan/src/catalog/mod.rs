@@ -10,7 +10,7 @@ mod data7;
 mod data8;
 mod scan;
 use crate::{Language, LanguageInfo};
-pub(super) use scan::count;
+pub(super) use scan::{count, emit_lines};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 

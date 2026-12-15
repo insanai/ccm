@@ -9,6 +9,10 @@ struct Block {
 }
 
 pub(super) fn count(source: &str) -> Result<Counts, Error> {
+    emit_lines(source, |_, _| {})
+}
+
+pub(crate) fn emit_lines(source: &str, mut emit: impl FnMut(bool, bool)) -> Result<Counts, Error> {
     let lines = source.split_inclusive('\n').count();
     let mut classes = Vec::<u8>::new();
     classes
@@ -40,6 +44,7 @@ pub(super) fn count(source: &str) -> Result<Counts, Error> {
     overlay(&source[cursor..], Language::Html, &mut classes, &mut base)?;
     let mut counts = Counts::default();
     for class in classes {
+        emit(class & 1 != 0, class & 2 != 0);
         if class & 1 != 0 {
             counts.code += 1;
         } else if class & 2 != 0 {

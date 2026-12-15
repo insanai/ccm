@@ -9,6 +9,14 @@ struct Scanner {
 }
 
 pub(crate) fn count(source: &str, language: Language) -> Result<Counts, Error> {
+    emit_lines(source, language, |_, _| {})
+}
+
+pub(crate) fn emit_lines(
+    source: &str,
+    language: Language,
+    mut emit: impl FnMut(bool, bool),
+) -> Result<Counts, Error> {
     let Language::Catalog(id) = language else {
         return Err(coverage("A declarative profile was not selected"));
     };
@@ -17,6 +25,7 @@ pub(crate) fn count(source: &str, language: Language) -> Result<Counts, Error> {
     let mut counts = Counts::default();
     for line in source.split_inclusive('\n') {
         let (code, comment) = scanner.line(line.as_bytes(), record)?;
+        emit(code && !is_blank(line), comment && !is_blank(line));
         if is_blank(line) {
             counts.blank += 1;
         } else if code {

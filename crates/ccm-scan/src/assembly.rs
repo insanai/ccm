@@ -42,10 +42,15 @@ const DIRECTIVES: [&[u8]; 17] = [
 /// Counts assembly source. Returns a coverage error only for a block comment that is
 /// still open at the end of the file.
 pub(crate) fn count(text: &str) -> Result<Counts, Error> {
+    emit_lines(text, |_, _| {})
+}
+
+pub(crate) fn emit_lines(text: &str, mut emit: impl FnMut(bool, bool)) -> Result<Counts, Error> {
     let mut counts = Counts::default();
     let mut opened_on = None;
     for (index, line) in bytes::lines(text).enumerate() {
         let (code, comment) = classify(line.as_bytes(), &mut opened_on, index + 1);
+        emit(code && !is_blank(line), comment && !is_blank(line));
         if is_blank(line) {
             counts.blank += 1;
         } else if code {

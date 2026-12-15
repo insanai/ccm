@@ -77,10 +77,15 @@ struct Scanner {
 /// Counts Typst lines. Fails only on an unterminated string, raw text, or block comment,
 /// or on nesting deeper than `MAX_DEPTH`.
 pub(super) fn count(source: &str) -> Result<Counts, Error> {
+    emit_lines(source, |_, _| {})
+}
+
+pub(crate) fn emit_lines(source: &str, mut emit: impl FnMut(bool, bool)) -> Result<Counts, Error> {
     let mut scanner = Scanner::default();
     let mut counts = Counts::default();
     for line in source.split_inclusive('\n') {
         let (content, comment) = scanner.line(line.as_bytes())?;
+        emit(content, comment);
         if content {
             counts.code += 1;
         } else if comment {

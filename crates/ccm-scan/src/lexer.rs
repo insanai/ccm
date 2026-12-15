@@ -73,6 +73,38 @@ pub(super) fn count(
 /// a script that does not lex as a whole, so it never changes a count that stands on its
 /// own, and we choose the last `exit` before which the script lexes cleanly.
 fn shell_with_trailing_data(source: &str, work: bool) -> Option<(Counts, Option<u64>)> {
+    let (end, mut counts, tokens) = shell_prefix(source, work)?;
+    for line in crate::bytes::lines(&source[end..]) {
+        if is_blank(line) {
+            counts.blank += 1;
+        } else {
+            counts.code += 1;
+        }
+    }
+    Some((counts, tokens))
+}
+
+pub(super) fn shell_classes(source: &str) -> Option<Vec<crate::LineClass>> {
+    use crate::LineClass::*;
+    let (end, _, _) = shell_prefix(source, false)?;
+    let mut result = Vec::new();
+    classify(&source[..end], Language::Shell, false, |a, b| {
+        result.push(if a {
+            Code
+        } else if b {
+            Comment
+        } else {
+            Blank
+        })
+    })
+    .ok()?;
+    result.extend(
+        crate::bytes::lines(&source[end..]).map(|s| if is_blank(s) { Blank } else { Code }),
+    );
+    Some(result)
+}
+
+fn shell_prefix(source: &str, work: bool) -> Option<(usize, Counts, Option<u64>)> {
     let mut ends = Vec::new();
     let mut offset = 0;
     for line in source.split_inclusive('\n') {
@@ -82,16 +114,8 @@ fn shell_with_trailing_data(source: &str, work: bool) -> Option<(Counts, Option<
         }
     }
     ends.iter().rev().find_map(|&end| {
-        let (mut counts, tokens) =
-            classify(&source[..end], Language::Shell, work, |_, _| {}).ok()?;
-        for line in crate::bytes::lines(&source[end..]) {
-            if is_blank(line) {
-                counts.blank += 1;
-            } else {
-                counts.code += 1;
-            }
-        }
-        Some((counts, tokens))
+        let (counts, tokens) = classify(&source[..end], Language::Shell, work, |_, _| {}).ok()?;
+        Some((end, counts, tokens))
     })
 }
 

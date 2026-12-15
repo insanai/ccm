@@ -66,12 +66,7 @@ pub fn measure(
         }
     };
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let language = match language {
-        Language::TypeScriptDeclaration => Language::TypeScript,
-        Language::CargoLock => Language::Toml,
-        Language::JsonLock => Language::Json,
-        _ => language,
-    };
+    let language = effective(language);
     let (mut counts, source_tokens) = if matches!(language, Language::Catalog(_)) {
         (catalog::count(text, language)?, None)
     } else if matches!(language, Language::Vue | Language::Svelte) {
@@ -120,4 +115,87 @@ fn coverage(message: &str) -> Error {
         message,
         "Inspect the skipped file; see the supported language policies in docs/counting.rst.",
     )
+}
+
+fn effective(language: Language) -> Language {
+    match language {
+        Language::TypeScriptDeclaration => Language::TypeScript,
+        Language::CargoLock => Language::Toml,
+        Language::JsonLock => Language::Json,
+        _ => language,
+    }
+}
+
+/// Physical line classes in source order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineClass {
+    /// At least one code token.
+    Code,
+    /// Comment with no code.
+    Comment,
+    /// Neither code nor comment.
+    Blank,
+}
+
+/// Classifies the complete file before an edit range is selected.
+/// Returns an error for binary or lexically incomplete input.
+pub fn line_classes(source: &[u8], language: Language) -> Result<Vec<LineClass>, Error> {
+    if is_binary(source) {
+        return Err(coverage("Binary source has no line classes"));
+    }
+    let decoded = String::from_utf8_lossy(source);
+    let text = decoded.strip_prefix('\u{feff}').unwrap_or(&decoded);
+    let mut lines = Vec::new();
+    lines
+        .try_reserve(text.split_inclusive('\n').count())
+        .map_err(|_| coverage("Cannot reserve line classes"))?;
+    let emit = |code, comment| {
+        lines.push(if code {
+            LineClass::Code
+        } else if comment {
+            LineClass::Comment
+        } else {
+            LineClass::Blank
+        })
+    };
+    match effective(language) {
+        l @ Language::Catalog(_) => {
+            catalog::emit_lines(text, l, emit)?;
+        }
+        Language::Vue | Language::Svelte => {
+            mixed::emit_lines(text, emit)?;
+        }
+        Language::Assembly => {
+            assembly::emit_lines(text, emit)?;
+        }
+        Language::Typst => {
+            typst::emit_lines(text, emit)?;
+        }
+        l @ (Language::Html
+        | Language::Xml
+        | Language::Svg
+        | Language::Markdown
+        | Language::Jinja) => {
+            markup::classify(text, l, emit)?;
+        }
+        l => {
+            if let Err(err) = lexer::classify(text, l, false, emit) {
+                if l != Language::Shell {
+                    return Err(err);
+                }
+                return lexer::shell_classes(text).ok_or(err);
+            }
+        }
+    }
+    Ok(lines)
+}
+
+#[test]
+fn classification_preserves_multiline_context() {
+    use LineClass::*;
+    let src = b"/*\ninside\n*/\n\nfn example() {}\n";
+    assert_eq!(
+        line_classes(src, Language::Rust).unwrap(),
+        [Comment, Comment, Comment, Blank, Code]
+    );
 }
