@@ -1,7 +1,8 @@
 //! Bounded Myers shortest edit scripts. Retain one diagonal frontier per edit depth.
 use std::ops::Range;
 
-/// Maximum insertions plus deletions before we return totals alone.
+/// Maximum insertions plus deletions before we return totals alone. A file added or removed
+/// whole is exempt: its only minimal script needs no search.
 pub const MAX_DISTANCE: usize = 1024;
 /// One contiguous edit, with zero-based half-open line and byte offsets on both sides.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +28,9 @@ pub fn edits(old: &[u8], new: &[u8]) -> Option<Vec<Edit>> {
     }
     let a: Vec<_> = old.split_inclusive(|&c| c == 10).collect();
     let b: Vec<_> = new.split_inclusive(|&c| c == 10).collect();
+    if a.is_empty() || b.is_empty() {
+        return Some(whole(&a, &b, old, new));
+    }
     if a.len().abs_diff(b.len()) > MAX_DISTANCE {
         return None;
     }
@@ -54,6 +58,19 @@ pub fn edits(old: &[u8], new: &[u8]) -> Option<Vec<Edit>> {
         trace.push(v.clone());
     }
     None
+}
+
+/// With one side empty, the unique minimal script removes or adds every line at once.
+fn whole(a: &[&[u8]], b: &[&[u8]], old: &[u8], new: &[u8]) -> Vec<Edit> {
+    if a.is_empty() && b.is_empty() {
+        return Vec::new();
+    }
+    vec![Edit {
+        old: 0..a.len(),
+        new: 0..b.len(),
+        before: 0..old.len(),
+        after: 0..new.len(),
+    }]
 }
 
 fn previous(v: &[usize], k: usize, d: usize) -> usize {
@@ -152,6 +169,16 @@ mod tests {
     #[test]
     fn final_newline_and_budget() {
         assert_eq!(edits(b"a", b"a\n").unwrap()[0].after, 0..2);
-        assert!(edits(b"", &vec![10; MAX_DISTANCE + 1]).is_none());
+        assert!(edits(b"a\n", &vec![10; MAX_DISTANCE + 2]).is_none());
+    }
+    #[test]
+    fn whole_files_need_no_search() {
+        let added = vec![10; MAX_DISTANCE + 1];
+        let script = edits(b"", &added).unwrap();
+        assert_eq!(script.len(), 1);
+        assert_eq!(script[0].new, 0..MAX_DISTANCE + 1);
+        assert_eq!(script[0].after, 0..added.len());
+        assert_eq!(edits(b"x\ny", b"").unwrap()[0].old, 0..2);
+        assert!(edits(b"", b"").unwrap().is_empty());
     }
 }

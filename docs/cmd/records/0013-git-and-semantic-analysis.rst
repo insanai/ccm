@@ -189,6 +189,7 @@ A final unterminated line is a line.
 The policy requires a minimal edit script.
 A library that trades minimality for speed returns a different valid script, so we disable such heuristics or implement the algorithm ourselves and test it against exhaustive search on small inputs.
 We bound the edit distance to 1,024 per file and limit the size and work of each comparison.
+A file added or removed whole has exactly one minimal script, which needs no search, so the bound does not apply to it.
 Beyond the bound we report the file's line totals, mark its hunks unavailable and count it in the coverage.
 For a text file with :math:`a` inserted and :math:`d` removed lines, conservation gives
 
