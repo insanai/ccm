@@ -47,16 +47,27 @@ We distinguish binary changes from text hunks and report incomplete coverage.
 We apply the same source selection and byte limits as snapshot analysis where applicable.
 A change to selection rules can change the status of an unchanged blob.
 
-We follow the split between Anahita's independent AI interface and its embedding adapter.
+We measure blob bytes as the repository stores them.
+End-of-line conversion, ``ident`` expansion and smudge filters do not apply, so a Windows checkout with ``core.autocrlf`` can differ in bytes but not in line counts.
+We recognize a Git LFS pointer, count it as the stored text and label it, and we never fetch the content it names.
+We pass explicit comparison options and ignore ``diff.renames``, ``diff.algorithm`` and every other user or repository setting that would change the result.
+The first release pairs only exact-content renames; similarity pairing is a later, versioned option.
+We never run a program that repository or user configuration names: filters, text conversion, diff drivers, the file system monitor, hooks or credential helpers.
+We open a repository that another user owns with reduced trust, as Git does.
+We record the object format, SHA-1 or SHA-256, with each identity.
+A missing object in a shallow or partial clone ends the comparison with a diagnostic and a hint to deepen or complete the clone.
+Continuous integration often checks out one commit, so the three-dot form needs a fetch of enough history.
+
+We follow the split used in Anahita, another of our projects, between an independent AI interface and its embedding adapter.
 We keep the first interface small enough to test with a fixed set of vectors.
 
-* ``ccm-git`` uses gitoxide to read revisions, paths, blobs and hunks.
+* ``ccm-git`` reads revisions, paths, blobs and hunks through gitoxide or the ``git`` command; the rationale below explains how we choose.
   It supplies ordinary change records to the existing analysis.
 * ``ccm-ai`` defines an embedding provider, task, batch request, vector response and structured errors.
   A provider identifies its model revision, output dimensions and supported tasks.
   It returns one finite vector per input in input order.
 * ``ccm-embed`` owns the local model catalog, verified installation and opening a compatible local provider.
-  Each catalog entry specifies the runtime, files, tokenizer, task prompts, pooling, dimensions and context limit.
+  Each catalog entry specifies the runtime, pinned revision, files, tokenizer, task prompts, pooling, dimensions, permitted precisions, context limit and license.
 * ``ccm-candle`` is the proposed experimental Rust provider.
   It owns tensor operations and checkpoint loading.
 * ``ccm-semantic`` uses only the provider contract for inference.
@@ -139,7 +150,14 @@ We define the exact selected change set by
 We compare selected entries in the union of both path domains.
 We choose a candidate set :math:`K` covering every raw entry change and every possible context change.
 An affected ignore file can put a whole subtree into :math:`K`.
+Adding or removing any ignore file, even an empty one, changes whether CMD 0011 governs its subtree, so the subtree joins :math:`K`.
 When we cannot bound the affected scope, we enumerate both trees.
+
+A2 needs selection of one path to depend only on that path's entry and context.
+File and byte budgets therefore end the comparison with a diagnostic, as they end a directory scan.
+A budget that silently dropped files would make selection depend on the size of the rest of the tree.
+``.git/info/exclude`` belongs to no revision.
+We read it once, apply it to both sides and record its digest in the report.
 
 **Lemma 1.** Restricting the exact comparison to :math:`K` returns :math:`D`.
 
@@ -150,6 +168,9 @@ Inside :math:`K` we use the defining test for :math:`D`, so every reported membe
 This proves equality.
 
 For directory parity we compare the projection onto selected path and bytes with identical selection inputs.
+The reference is a clean checkout of the same commit with ``.git`` present, so that CMD 0011 governs the root on both sides.
+Git itself ignores ``.gitignore`` for tracked files, but a directory scan applies it.
+We apply it to tracked files in a tree as well, so a force-added file that matches an ignore rule stays excluded on both paths.
 Git mode-only changes appear in a separate metadata field.
 We inventory symlinks and submodule references without following them.
 We keep binary and oversized entries visible with a reason for any missing analysis.
@@ -160,6 +181,10 @@ We never erase the two underlying path events.
 We fix a versioned line comparison algorithm, tie rule and context size in the report.
 The initial policy uses Myers edits, deletion first on ties, three lines of display context and LF delimiters.
 A final unterminated line is a line.
+The policy requires a minimal edit script.
+A library that trades minimality for speed returns a different valid script, so we disable such heuristics or implement the algorithm ourselves and test it against exhaustive search on small inputs.
+We bound the edit distance per file.
+Beyond the bound we report the file's line totals, mark its hunks unavailable and count it in the coverage.
 For a text file with :math:`a` inserted and :math:`d` removed lines, conservation gives
 
 .. math::
@@ -197,6 +222,10 @@ The initial seeds agree by A3.
 Every iterate uses the same relation, so induction gives identical iterates.
 With the remaining inputs held fixed, the deterministic verification and cost functions receive identical arguments.
 
+The theorem treats rows as tagged triples.
+An implementation that deduplicates edges by endpoints alone could keep a suggested row and drop the declared row it duplicates.
+We therefore include the tag in every deduplication key.
+
 The theorem covers an arbitrary provider result, even an adversarial ranking.
 It says nothing about the accuracy of the task model or completion under resource exhaustion.
 
@@ -208,7 +237,10 @@ We compare each commit with its first parent, including a merge once.
 We compare a genuine root with the empty tree.
 We stop with incomplete coverage at a shallow boundary.
 We count a raw path at most once per commit and keep rename endpoints separate.
+A rename inside the window therefore splits a file's counts between its two names.
 For history we use tracked paths before source selection and label that population explicitly.
+History requires the left side to name a commit; a bare tree makes the section unavailable.
+A merge's first-parent difference contains the whole merged branch, so we report how many commits in the window were merges and how many exceeded the per-commit path bound.
 
 Let :math:`I_t(p)` equal one when commit :math:`t` touches path :math:`p` and zero otherwise.
 For distinct paths define
@@ -242,6 +274,7 @@ We split long lines at valid character boundaries and recheck token counts.
 We record skipped spans and never silently truncate.
 For each affected file we query chunks intersecting inserted lines on the right and removed lines on the left.
 We search selected right-side chunks outside the query file and its known rename counterpart.
+For one affected file, the score of a target path is the maximum over all pairs of a query chunk and a target chunk.
 We deduplicate by target path using its highest scoring chunk.
 We preserve the winning source and target spans.
 A separate test-only view uses explicitly configured test paths.
@@ -256,8 +289,24 @@ For valid token indicators :math:`m_i`, hidden states :math:`z_i` and the learne
 
 Here :math:`P_d` keeps the leading :math:`d` coordinates.
 We reject empty masks, zero norms, nonfinite values and unsupported dimensions.
-We apply the checkpoint's designated query and document prefixes.
+The pinned pooling configuration sets ``include_prompt`` to true, so :math:`m_i` covers every non-padding token, including the prompt and special tokens.
+A normalization module follows pooling; no dense module follows it.
 Only compatible roles in one model space may be compared.
+
+The checkpoint defines no prompt for comparing code with code.
+Its ``CodeRetrieval`` prefix ``task: code retrieval | query:`` expects a natural-language query.
+The model card formats a code document as ``title: {filename} | text: {code}``.
+We evaluate two templates and record the chosen one in the report.
+The asymmetric template uses the code retrieval prefix for the changed chunk and the document form for targets.
+The symmetric template uses the document form on both sides.
+Both put the path in the input, so a rename changes the vector and a similar file name alone can raise a score.
+
+We run the encoder in float32 or bfloat16 only.
+The model card states that activations exceed the float16 range and that float16 silently produces NaN or degraded vectors.
+A degraded but finite vector passes our validation, so every precision needs its own comparison with the reference.
+The sliding attention layers use an inclusive radius of 512 tokens, which the model card describes as a 1024-token window.
+We follow the reference code and test inputs longer than 1024 tokens.
+The documented context limit is 8,192 tokens, although the configuration admits longer positions.
 
 **Lemma 4.** Projecting the masked mean gives the same vector as averaging the projections in exact arithmetic.
 
@@ -279,6 +328,8 @@ For example, projecting :math:`(1,1)` and :math:`(1,-1)` onto their first coordi
 We must measure the effect of reducing dimension.
 
 We order equal finite scores by raw target path, target offset and then source identity.
+Floating point addition is not associative, so a different summation order can split or create a tie.
+We compute each score with one fixed summation order, independent of thread count, and claim reproducible rankings only for one backend and build.
 An exact scan for :math:`Q` queries against :math:`N` chunks costs :math:`O(QNd)` arithmetic operations.
 Raw float32 vector storage is :math:`4Nd` bytes before metadata.
 We stream candidates grouped by target file and retain the best five distinct targets in a bounded heap.
@@ -297,9 +348,26 @@ For 256 dimensions we keep the first 256 components and normalize again.
 A smaller index does not reduce the weight download.
 We will measure the actual download even when the runtime loads only text tensors.
 
+The pinned checkpoint is one bfloat16 safetensors file of about 1.49 GB.
+It holds about 740 million parameters, including vision and audio towers; the text backbone has about 270 million.
+Loading only text tensors reduces memory but not the download.
+The text layers also carry per-layer input embeddings and projections, which a port must reproduce.
+The model card labels the license Apache 2.0 but links the Gemma 4 terms.
+The catalog records the license of each model, the installer shows it, and we never redistribute weights.
+
 Anahita's local adapter runs a separate llama.cpp server with GGUF weights.
 We can use that path as a comparison if the Candle prototype proves too costly to maintain.
 We do not assume that the same checkpoint format works in both runtimes.
+
+Our dependency rules prefer a well-known installed tool over a large crate when the tool is reliable.
+The ``git`` command can supply every object we need through ``ls-tree -z``, ``cat-file --batch`` and ``rev-list --first-parent``.
+It adds no crate, but it adds a process, varies by installed version and reads configuration that we must override on every call.
+Gitoxide runs in process and lets us fix every option, but it brings a large dependency tree; tree comparison needs its ``blob-diff`` feature.
+We build the parity fixtures first and run them against both adapters behind the same ``ccm-git`` interface.
+We add gitoxide only if it wins on reliability or measured cost, and we record the reason beside its manifest entry.
+
+The Gemma tokenizer ships as a 32 MB ``tokenizer.json``.
+We choose between the ``tokenizers`` crate and an in-house encoder by the same rules, and either must reproduce the reference token IDs.
 
 Security and operational considerations
 ---------------------------------------
@@ -365,6 +433,9 @@ A deleted path therefore disappears from the candidate set.
 We isolate private caches per repository, validate shapes and checksums on read and treat corruption as a miss.
 We keep raw source out of cache metadata.
 We expose an uncached mode for sensitive runs and reproducibility tests.
+Two runs may share a cache.
+Each writes an entry to a temporary file and renames it into place, so a reader sees a whole entry or none.
+We bound the cache size and evict the least recently used entries.
 
 **Conditional reuse lemma.** Suppose inference is deterministic for a fixed configuration and input.
 If a cache entry was produced by that function and the complete input and configuration match, substituting its vector preserves every score.
@@ -380,6 +451,10 @@ Report and failure contract
 
 We propose a separate versioned ``git-analysis-v1`` envelope in JSON.
 It contains resolved tree identities, selection and diff policy versions, the baseline, and optional history and retrieval sections.
+The baseline is the comparison report that ``--compare`` produces for equivalent directory snapshots, embedded unchanged.
+``--compare`` remains the command for directories.
+The first release renders the envelope in JSON and the terminal.
+HTML, CSV and NDJSON reject ``--history`` and ``--semantic`` with a diagnostic until we specify them.
 Each section states its status, coverage counts, limits reached and diagnostic codes.
 History records the window and pair counts.
 Retrieval records the embedding space, role templates, dimension, source and target spans and similarity.
@@ -393,9 +468,16 @@ The following fragment illustrates one outcome with invented values.
 .. code-block:: json
 
    {
-     "history": {"status": "complete", "joint": 3, "source": 4, "target": 10},
+     "history": {
+       "status": "complete",
+       "window": {"commits": 200, "merges": 4, "over_bound": 0},
+       "pairs": [{"source": "parser.rs", "target": "tests/tree.rs",
+                  "joint": 3, "source_commits": 4, "target_commits": 10}]
+     },
      "retrieval": {
        "status": "complete",
+       "space": {"model": "embeddinggemma-2", "dimension": 768,
+                 "template": "symmetric-v1"},
        "matches": [{
          "source": {"path": "parser.rs", "side": "right", "bytes": [40, 89]},
          "target": {"path": "tests/tree.rs", "side": "right", "bytes": [10, 76]},
@@ -409,8 +491,9 @@ We give the score no probability interpretation.
 We separate ``disabled``, ``complete``, ``partial`` and ``failed``.
 A successful search with no matches yields an empty list.
 A failed search has no ranked list.
-We preserve completed baseline fields on optional analysis failure and signal incomplete requested work with a nonzero exit.
-We preserve the existing pending-check outcome separately.
+We preserve completed baseline fields on optional analysis failure and exit with status 4 when requested optional work is partial or failed.
+Status 3 keeps its meaning for pending checks and takes precedence, because the baseline governs acceptance; the envelope still records the optional status.
+Status 1 remains the status for an error that prevents the baseline.
 We refuse a baseline certificate when mandatory inputs are missing.
 
 Backwards compatibility
@@ -421,6 +504,11 @@ We keep Git and inference dependencies optional and leave the default executable
 The workspace dependency policy and release notices will need revision before we add the adapters.
 We keep semantic suggestions separate from baseline report fields and estimates.
 
+The subcommand words ``diff`` and ``model`` become reserved.
+Today ``ccm diff`` counts a directory named ``diff``; after this change it needs ``ccm -- diff``.
+This breaks a public beta invocation, so the release notes must state it.
+Released binaries keep the ``git`` and ``semantic`` features off until criteria 1 to 4 pass.
+
 Acceptance criteria and implementation status
 ---------------------------------------------
 
@@ -428,14 +516,21 @@ This is a plan.
 No new command or provider ships with this record.
 
 1. Compare Git results with equivalent directory snapshots on fixtures covering additions, deletions, renames, binary files and changed ignore rules.
+   Include a newly added empty ignore file, a force-added ignored file, an LFS pointer, CRLF content and a repository whose configuration sets ``diff.renames`` and ``diff.algorithm``; that configuration must not change the output.
+   Run the fixtures against the ``git`` command adapter and the gitoxide adapter, and time both on the largest CMD 0009 corpus with a root ignore change.
+   Test shallow and blobless clones for a diagnostic, never a partial result labeled complete.
    Add staged comparisons and bounded co-change counts after revision comparisons agree.
 2. Test the provider contract with a fake provider and test interrupted, corrupt and offline installations.
    Verify that switching models invalidates incompatible vectors.
 3. Compare Candle with pinned reference outputs for code, queries, unequal padded batches and long inputs.
    Require matching token IDs and cosine similarity of at least 0.999 for each full-precision test vector.
+   Include inputs longer than 1024 tokens to exercise the sliding attention radius.
+   Repeat the comparison for each supported precision; reject float16.
+   A cosine of 0.999 per vector does not fix a ranking near a tie, so also compare the first five targets on the ranking fixtures and report every difference.
    Record cold start, peak memory, throughput and executable size on supported targets before selecting a runtime.
 4. Rank related code and tests on held-out changes.
-   Compare recall at five results against lexical search and historical co-change counts.
+   Compare recall at five results against lexical search, historical co-change counts and a file-name baseline that pairs ``parser.rs`` with test files whose names contain ``parser``.
+   Compare the asymmetric and symmetric templates.
    Compare 256 and 768 dimensions and report time for cold and incremental indexing.
    Confirm that enabling retrieval leaves verification and cost unchanged.
 5. Consider an external provider only after we specify endpoint selection, source disclosure and failure handling.
@@ -443,7 +538,7 @@ No new command or provider ships with this record.
 Reproduction and proof coverage
 -------------------------------
 
-We use the Rust task runner pattern from Aje and the existing CCM artwork generator.
+We use the Rust task runner pattern from Aje, another of our projects, and the existing CCM artwork generator.
 With Lean 4.19.0, GuideDog and Cargo on PATH we run the following command from the repository root.
 
 .. code-block:: console
@@ -521,16 +616,74 @@ We dispatch only explicit subcommand forms and retain ``ccm -- diff model`` for 
 We document the ambiguity of old multi-path invocations before release.
 No fallback from an invalid analysis request may start a scan or an installation.
 
+We challenged the revised draft again on 2026-12-15 against the code, CMD 0011 and the pinned checkpoint files.
+
+**User configuration changes the answer.**
+Gitoxide fills unset comparison options from Git configuration.
+A user with ``diff.renames=copies`` or ``diff.algorithm=histogram`` would get different pairs and hunks from the same trees.
+We now pass every option explicitly and test a fixture whose configuration sets both.
+
+**The checkout is not the tree.**
+With ``core.autocrlf`` or Git LFS, the bytes in the working tree differ from the blob.
+Directory parity would fail for a reason unrelated to selection.
+We now define the measured bytes as the stored blob and label LFS pointers.
+
+**An empty file flips governance.**
+Under CMD 0011 a directory with any ignore file is governed, and the name exclusions stop applying.
+Adding an empty ``.gitignore`` above ``build/`` therefore selects files whose entries and rules did not change.
+We now put the governed subtree into the candidate set.
+
+**A budget breaks locality.**
+If a file budget dropped files instead of failing, adding a file elsewhere could deselect an unchanged one, and A2 would fail.
+The directory walker already fails on its budgets; we require the same of the Git path.
+
+**Machine-local excludes.**
+The directory scanner reads ``.git/info/exclude``, which no revision contains.
+Two machines comparing the same revisions could select different files.
+We now apply one copy to both sides and record its digest.
+
+**A duplicate edge loses its tag.**
+Theorem 1 holds for tagged rows, but endpoint-only deduplication could replace a declared row with a suggested one and shrink impact.
+We now require the tag in every deduplication key.
+
+**Prompt tokens are part of the mean.**
+The pinned pooling configuration includes prompt tokens in the mean.
+An encoder that masked them out would pass every finiteness check and still drift from the reference.
+We now state the mask and test it through the reference comparison.
+
+**There is no code-to-code prompt.**
+The checkpoint's code retrieval prefix expects a natural-language query.
+Our queries are changed code, so the template is an experimental variable, not a given.
+Because the document form contains the path, we added a file-name baseline that may explain much of the measured recall.
+
+**float16 fails quietly.**
+The model card says float16 can produce degraded vectors that are still finite.
+Our validator would accept them, so we exclude float16 and compare each precision with the reference.
+
+**Near ties are not reproducible.**
+Vectors that agree to a cosine of 0.999 can still reorder two targets with nearly equal scores.
+A parallel reduction can do the same between two runs.
+We now fix the summation order and compare the first five targets, not only vectors.
+
+**Our own rules prefer the installed tool.**
+The draft chose gitoxide without considering the ``git`` command, which our dependency rules prefer when it is reliable.
+We now test both adapters on the same fixtures before adding the crate.
+
 Open questions
 --------------
 
 Which checkpoint and precision meet the measured memory and latency budgets on each target?
 Does semantic retrieval improve on the best baseline enough to justify indexing?
+Does the ``git`` command adapter meet the parity and time criteria, or do we need gitoxide?
+Which template, asymmetric or symmetric, ranks related tests better, and how much of its recall does the file-name baseline already achieve?
+Should the contract crate keep the name ``ccm-ai``, given that ``ccm_core::ai`` already names AI cost scenarios?
 
 Review history
 --------------
 
 On 2026-12-15 we reviewed the Candle and Transformers source and the Anahita crate boundaries.
+The same day a second adversarial review checked the draft against the CLI parser, the directory walker, CMD 0011, the gitoxide documentation and the pinned checkpoint configuration.
+Lean 4.19.0 accepts ``GitAnalysis.lean`` with warnings treated as errors; the revisions changed no proof.
 We have no runtime measurements yet.
 
 References
@@ -539,7 +692,8 @@ References
 * `Candle Gemma 4 text implementation <https://github.com/huggingface/candle/blob/e3e84bdddd7166561f862054a54a82fa49bde1b8/candle-transformers/src/models/gemma4/text.rs#L477-L649>`_
 * `Transformers EmbeddingGemma 2 encoder <https://github.com/huggingface/transformers/blob/7244d1e8328506e650b7d40a28312dcf29d77594/src/transformers/models/embedding_gemma2/modeling_embedding_gemma2.py#L490-L564>`_
 * `EmbeddingGemma 2 model card <https://huggingface.co/google/embeddinggemma-2>`_
-* `Gitoxide tree comparisons <https://docs.rs/gix/latest/gix/struct.Repository.html#method.diff_tree_to_tree>`_
+* `EmbeddingGemma 2 checkpoint at revision f9972ac <https://huggingface.co/google/embeddinggemma-2/tree/f9972ac22e696a105c482202646979e33e4b5a1e>`_, including ``modules.json``, ``1_Pooling/config.json`` and ``config_sentence_transformers.json``
+* `Gitoxide 0.91.0 tree comparisons <https://docs.rs/gix/0.91.0/gix/struct.Repository.html#method.diff_tree_to_tree>`_
 
 .. rubric:: Lifecycle event
 
