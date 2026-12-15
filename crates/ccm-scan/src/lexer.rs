@@ -59,10 +59,11 @@ pub(super) fn count(
     work: bool,
 ) -> Result<(Counts, Option<u64>), Error> {
     let counted = classify(source, language, work, |_, _| {});
-    if language == Language::Shell && counted.is_err() {
-        if let Some(recovered) = shell_with_trailing_data(source, work) {
-            return Ok(recovered);
-        }
+    if language == Language::Shell
+        && counted.is_err()
+        && let Some(recovered) = shell_with_trailing_data(source, work)
+    {
+        return Ok(recovered);
     }
     counted
 }
@@ -332,10 +333,10 @@ impl Lexer {
                 }
             }
         }
-        if let State::Perl(quote) = self.state {
-            if quote.is_bare() {
-                self.state = State::Normal;
-            }
+        if let State::Perl(quote) = self.state
+            && quote.is_bare()
+        {
+            self.state = State::Normal;
         }
         if language == Language::Yaml
             && matches!(self.state, State::Normal)
@@ -345,10 +346,11 @@ impl Lexer {
         }
         // An ordinary literal cannot cross a line end without a backslash in these
         // languages. Closing it here recovers from stray quotes, as in `#error isn't`.
-        if let State::Quote(b'\'' | b'"', _) = self.state {
-            if syntax.single_line_quotes && !line.ends_with(b"\\") {
-                self.state = State::Normal;
-            }
+        if let State::Quote(b'\'' | b'"', _) = self.state
+            && syntax.single_line_quotes
+            && !line.ends_with(b"\\")
+        {
+            self.state = State::Normal;
         }
         Ok((code, comment))
     }
@@ -704,13 +706,14 @@ impl Lexer {
         prefix: &[u8],
         language: Language,
     ) -> Result<Option<usize>, Error> {
-        if language == Language::Rust && token_start(prefix) {
-            if let Some((length, hashes)) = raw_start(rest) {
-                let mut close = vec![b'"'];
-                close.resize(1 + hashes, b'#');
-                self.state = State::Delimited(close, false);
-                return Ok(Some(length));
-            }
+        if language == Language::Rust
+            && token_start(prefix)
+            && let Some((length, hashes)) = raw_start(rest)
+        {
+            let mut close = vec![b'"'];
+            close.resize(1 + hashes, b'#');
+            self.state = State::Delimited(close, false);
+            return Ok(Some(length));
         }
         if matches!(language, Language::C | Language::Cpp)
             && rest.starts_with(b"R\"")
@@ -969,10 +972,10 @@ fn value_start(line: &[u8]) -> Option<u8> {
     while let Some(rest) = text.strip_prefix(b"- ") {
         text = rest.trim_ascii_start();
     }
-    if !matches!(text.first(), Some(b'[' | b'{' | b'\'' | b'"')) {
-        if let Some(colon) = text.windows(2).position(|pair| pair == b": ") {
-            text = text[colon + 2..].trim_ascii_start();
-        }
+    if !matches!(text.first(), Some(b'[' | b'{' | b'\'' | b'"'))
+        && let Some(colon) = text.windows(2).position(|pair| pair == b": ")
+    {
+        text = text[colon + 2..].trim_ascii_start();
     }
     text.first().copied()
 }
@@ -1017,10 +1020,10 @@ fn regex_position(prefix: &[u8]) -> bool {
     let prefix = prefix.trim_ascii_end();
     // A `!` after an operand is TypeScript's non-null assertion, as in `ratio! / 2`, and
     // an operand ends there, so `/` divides.
-    if let [.., before, b'!'] = prefix {
-        if before.is_ascii_alphanumeric() || matches!(before, b'_' | b')' | b']') {
-            return false;
-        }
+    if let [.., before, b'!'] = prefix
+        && (before.is_ascii_alphanumeric() || matches!(before, b'_' | b')' | b']'))
+    {
+        return false;
     }
     if prefix.last().is_none_or(|b| b"=(:,;!?[{}&|".contains(b)) {
         return true;

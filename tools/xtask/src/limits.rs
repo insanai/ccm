@@ -88,10 +88,10 @@ fn function_limits(source: &str, path: &Path, failures: &mut Vec<String>) {
                 word_start.get_or_insert(offset);
                 continue;
             }
-            if let Some(start) = word_start.take() {
-                if &bytes[start..offset] == b"fn" {
-                    pending = Some(index + 1);
-                }
+            if let Some(start) = word_start.take()
+                && &bytes[start..offset] == b"fn"
+            {
+                pending = Some(index + 1);
             }
             if byte == b'{' {
                 depth += 1;
@@ -117,15 +117,14 @@ fn close_function(
     path: &Path,
     failures: &mut Vec<String>,
 ) {
-    if active.last().is_some_and(|(d, _, _)| *d == depth) {
-        if let Some((_, start, count)) = active.pop() {
-            if count > 70 {
-                failures.push(format!(
-                    "{}:{start}: function has {count} logical lines",
-                    path.display()
-                ));
-            }
-        }
+    if active.last().is_some_and(|(d, _, _)| *d == depth)
+        && let Some((_, start, count)) = active.pop()
+        && count > 70
+    {
+        failures.push(format!(
+            "{}:{start}: function has {count} logical lines",
+            path.display()
+        ));
     }
 }
 

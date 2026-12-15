@@ -115,12 +115,12 @@ fn parse(arguments: &[String]) -> Result<Request, String> {
     if trees.is_empty() {
         return Err(USAGE.into());
     }
-    if let Some(name) = &terminal {
-        if !trees.iter().any(|(tree, _)| tree == name) {
-            return Err(format!(
-                "--terminal names `{name}`, which no NAME=PATH defines."
-            ));
-        }
+    if let Some(name) = &terminal
+        && !trees.iter().any(|(tree, _)| tree == name)
+    {
+        return Err(format!(
+            "--terminal names `{name}`, which no NAME=PATH defines."
+        ));
     }
     Ok(Request { terminal, trees })
 }

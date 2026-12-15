@@ -845,10 +845,10 @@ impl Language {
         }
         for (index, _) in name.match_indices('.') {
             let suffix = &name[index + 1..];
-            if suffix.contains('.') {
-                if let Some(language) = crate::catalog::lookup(suffix, false) {
-                    return Some(language);
-                }
+            if suffix.contains('.')
+                && let Some(language) = crate::catalog::lookup(suffix, false)
+            {
+                return Some(language);
             }
         }
         let extension = path.extension()?.to_str()?;

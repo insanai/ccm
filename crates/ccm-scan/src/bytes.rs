@@ -34,7 +34,7 @@ fn find_in_word(bytes: &[u8], a: u64, b: u64) -> Option<usize> {
 pub(crate) fn find_either(haystack: &[u8], a: u8, b: u8) -> Option<usize> {
     let mut start = 0;
     // Skip whole blocks without a match, as in a long comment.
-    for block in haystack.chunks_exact(BLOCK) {
+    for block in haystack.as_chunks::<BLOCK>().0 {
         if block
             .iter()
             .fold(false, |found, &byte| found | (byte == a) | (byte == b))

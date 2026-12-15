@@ -128,10 +128,11 @@ impl Scanner {
             Lexeme::Comment(_) => return self.comment(rest),
             Lexeme::None => {}
         }
-        if self.is_markup() && previous.is_none_or(|b| !is_ident(b)) {
-            if let Some(length) = link_length(rest) {
-                return Ok((length, Class::Content));
-            }
+        if self.is_markup()
+            && previous.is_none_or(|b| !is_ident(b))
+            && let Some(length) = link_length(rest)
+        {
+            return Ok((length, Class::Content));
         }
         if rest.starts_with(b"//") {
             return Ok((rest.len() - newline_length(rest), Class::Comment));

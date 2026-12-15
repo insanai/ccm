@@ -74,10 +74,10 @@ pub(super) fn select(
                 walker.report.skipped_symlinks += 1;
             } else if entry.kind.is_dir() {
                 walker.directory(entry, &mut stack)?;
-            } else if entry.kind.is_file() {
-                if let Some(file) = walker.file(entry)? {
-                    consume(file)?;
-                }
+            } else if entry.kind.is_file()
+                && let Some(file) = walker.file(entry)?
+            {
+                consume(file)?;
             }
         }
     }

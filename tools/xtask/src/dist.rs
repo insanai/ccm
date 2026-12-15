@@ -25,12 +25,12 @@ pub(super) fn run(arguments: &[String]) -> Result<(), String> {
         .join("../..")
         .canonicalize()
         .map_err(error)?;
-    if let Ok(tag) = std::env::var("CCM_RELEASE_TAG") {
-        if tag != format!("v{VERSION}") {
-            return Err(format!(
-                "Release tag {tag} does not match Cargo version {VERSION}"
-            ));
-        }
+    if let Ok(tag) = std::env::var("CCM_RELEASE_TAG")
+        && tag != format!("v{VERSION}")
+    {
+        return Err(format!(
+            "Release tag {tag} does not match Cargo version {VERSION}"
+        ));
     }
     let output = output_dir(&root, arguments.get(1))?;
     let windows = target.contains("windows");

@@ -47,7 +47,8 @@ impl Options {
     }
 }
 
-/// Runs `cargo xtask site-serve [--port N] [--no-pdf] [--preview]`. We build the PDF book by default,
+/// Runs `cargo xtask site-serve [--port N] [--no-pdf] [--preview]`.
+/// We build the PDF book by default,
 /// because with `--no-pdf` Guidedog leaves the site's PDF links as plain text.
 /// Guidedog caches the PDF, so a rebuild after an edit takes about a second.
 pub(super) fn run(arguments: &[String]) -> Result<(), String> {
