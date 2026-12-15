@@ -1,12 +1,15 @@
 //! Compare immutable Git objects with the same lexical policy as directory scans.
 mod edits;
+mod evolution;
 mod history;
 mod objects;
+mod walk;
 
 use ccm_core::Error;
 use ccm_digest::hex_digest;
 use ccm_project::{FileChange, Options, Report, compare_selected, measure_tree};
 pub use edits::{Edit, MAX_DISTANCE, edits};
+pub use evolution::{CommitStat, Evolution, EvolutionOptions, PathStat, evolution};
 pub use history::{History, history};
 use objects::{Entries, Input, Reader, failure, git};
 use std::collections::{BTreeMap, BTreeSet};

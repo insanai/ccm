@@ -40,32 +40,18 @@ pub fn history(c: &Comparison, n: usize) -> Result<History, Error> {
             h.problem = Some("shallow-history");
             break;
         }
-        let commit = repo.find_commit(id).map_err(git)?;
-        let mut parents = commit.parent_ids();
-        next = parents.next().map(|p| p.detach());
-        let right = commit.tree().map_err(git)?;
-        let left = match next {
-            Some(parent) => repo
-                .find_commit(parent)
-                .and_then(|c| c.tree())
-                .map_err(git)?,
-            None => repo.empty_tree(),
-        };
-        let mut changes = Paths::default();
-        let diff = gix::diff::tree(
-            gix::objs::TreeRefIter::from_bytes(&left.data, repo.object_hash()),
-            gix::objs::TreeRefIter::from_bytes(&right.data, repo.object_hash()),
-            &mut state,
-            &repo.objects,
-            &mut changes,
-        );
-        if matches!(diff, Err(gix::diff::tree::Error::Cancelled)) {
+        let mut paths = BTreeSet::new();
+        let found = walk::step(repo, id, &mut state, |path, change| {
+            if !change.entry_mode().is_tree() {
+                paths.insert(name(path));
+            }
+        })?;
+        let Some(found) = found else {
             h.problem = Some("history-limit");
             h.over_bound += 1;
             break;
-        }
-        diff.map_err(git)?;
-        let paths = changes.paths;
+        };
+        next = found.parent;
         let sources: Vec<_> = paths.iter().filter(|p| selected.contains(*p)).collect();
         work += paths.len().saturating_mul(sources.len() + 1);
         let targets = paths.iter().map(|p| p.len() as u64).sum::<u64>();
@@ -77,7 +63,7 @@ pub fn history(c: &Comparison, n: usize) -> Result<History, Error> {
             break;
         }
         h.commits += 1;
-        h.merges += usize::from(parents.next().is_some());
+        h.merges += usize::from(found.merge);
         for p in &paths {
             *h.counts.entry(p.clone()).or_default() += 1;
             for &s in &sources {
@@ -88,45 +74,4 @@ pub fn history(c: &Comparison, n: usize) -> Result<History, Error> {
         }
     }
     Ok(h)
-}
-
-use gix::{
-    bstr::BStr,
-    diff::tree::{Recorder, Visit, visit},
-};
-
-/// Bound recursive expansion before admitting any counts from this commit.
-#[derive(Default)]
-struct Paths {
-    recorder: Recorder,
-    paths: BTreeSet<String>,
-    bytes: usize,
-    events: usize,
-}
-
-impl Visit for Paths {
-    fn pop_front_tracked_path_and_set_current(&mut self) {
-        self.recorder.pop_front_tracked_path_and_set_current()
-    }
-    fn push_back_tracked_path_component(&mut self, c: &BStr) {
-        self.recorder.push_back_tracked_path_component(c)
-    }
-    fn push_path_component(&mut self, c: &BStr) {
-        self.recorder.push_path_component(c)
-    }
-    fn pop_path_component(&mut self) {
-        self.recorder.pop_path_component()
-    }
-    fn visit(&mut self, change: visit::Change) -> visit::Action {
-        let path = self.recorder.path();
-        self.events += 1;
-        self.bytes += path.len();
-        if self.events > 200_000 || self.bytes > 16 << 20 {
-            return std::ops::ControlFlow::Break(());
-        }
-        if !change.entry_mode().is_tree() {
-            self.paths.insert(name(path));
-        }
-        std::ops::ControlFlow::Continue(())
-    }
 }
