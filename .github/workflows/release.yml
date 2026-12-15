@@ -175,8 +175,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
+          visibility=(--latest)
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            visibility=(--prerelease --latest=false)
+          fi
           gh release create "$RELEASE_TAG" \
-            --verify-tag --latest --title "CCM ${RELEASE_TAG#v}" \
-            --notes-file .github/release-notes.rst \
+            --verify-tag "${visibility[@]}" --title "CCM ${RELEASE_TAG#v}" \
+            --notes-file .github/release-notes.md \
             dist/downloads/*.tar.gz dist/downloads/*.zip \
             dist/downloads/*.pdf dist/downloads/SHA256SUMS

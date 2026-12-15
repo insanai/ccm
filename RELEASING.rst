@@ -2,13 +2,13 @@ Releasing CCM
 ==============
 
 We release one workspace version and identify it with a matching ``v`` tag.
-The first public beta is ``1.0.0-beta.1``.
+We publish release candidates as GitHub prereleases and keep the Latest channel unchanged.
 The package license remains LGPL-3.0-or-later.
 
 Release inputs
 ---------------
 
-We update ``Cargo.toml``, ``Cargo.lock``, the four publication configurations, the cover preview's fallback version, the README, and the changelog together.
+We update ``Cargo.toml``, ``Cargo.lock``, the four publication configurations, the cover preview's fallback version, both README files, the GitHub release notes and the changelog together.
 We refresh the prepared book cover and worked-example reports with ``cargo xtask docs``.
 Historical performance records and large-tree showcase reports retain their original measurement versions.
 
@@ -19,8 +19,8 @@ We use ``jj`` for local commits and bookmarks; the Git backend supplies the SSH 
 
    jj bookmark set main -r @-
    jj git push --remote origin --bookmark main
-   git tag -a v1.0.0-beta.1 -m "Release CCM 1.0.0-beta.1" HEAD
-   git push origin v1.0.0-beta.1
+   git tag -a v1.0.0-rc.1 -m "Release CCM 1.0.0-rc.1" HEAD
+   git push origin v1.0.0-rc.1
 
 The main-branch CI must pass before we create the release tag.
 We do not move a published release tag to another commit.
@@ -55,7 +55,8 @@ The macOS binaries are unsigned; there is no installer or automatic service.
 An ordinary ``workflow_dispatch`` builds and checks the same artifacts without publishing a release.
 Its optional ``tag`` input rebuilds and publishes an existing tag with the current workflow, which lets us recover a packaging failure without moving that tag.
 Every checkout and build manifest still identifies the original tagged source.
-A tag push publishes with ``gh release create --latest --verify-tag`` only after every required build passes.
+A tag push publishes with ``gh release create --verify-tag`` only after every required build passes.
+We use ``--prerelease --latest=false`` for versions with a prerelease suffix and ``--latest`` for final versions.
 The publishing job receives repository write permission; the build jobs receive read permission.
 
 The separate Pages workflow installs the same checksum-pinned Guidedog release and runs ``guidedog ssg build docs --out docs/_build/site``.
