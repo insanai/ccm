@@ -150,7 +150,8 @@ We define the exact selected change set by
 We compare selected entries in the union of both path domains.
 We choose a candidate set :math:`K` covering every raw entry change and every possible context change.
 An affected ignore file can put a whole subtree into :math:`K`.
-Adding or removing any ignore file, even an empty one, changes whether CMD 0011 governs its subtree, so the subtree joins :math:`K`.
+We include the subtree of every changed ignore file, even an empty one, conservatively.
+Inside a repository the root already governs the subtree, so adding an empty file alone cannot switch governance.
 When we cannot bound the affected scope, we enumerate both trees.
 
 A2 needs selection of one path to depend only on that path's entry and context.
@@ -676,7 +677,7 @@ Which checkpoint and precision meet the measured memory and latency budgets on e
 Does semantic retrieval improve on the best baseline enough to justify indexing?
 Does the ``git`` command adapter meet the parity and time criteria, or do we need gitoxide?
 Which template, asymmetric or symmetric, ranks related tests better, and how much of its recall does the file-name baseline already achieve?
-Should the contract crate keep the name ``ccm-ai``, given that ``ccm_core::ai`` already names AI cost scenarios?
+How much of the measured runtime comes from model loading, tokenization and inference respectively?
 
 Review history
 --------------
@@ -684,7 +685,14 @@ Review history
 On 2026-12-15 we reviewed the Candle and Transformers source and the Anahita crate boundaries.
 The same day a second adversarial review checked the draft against the CLI parser, the directory walker, CMD 0011, the gitoxide documentation and the pinned checkpoint configuration.
 Lean 4.19.0 accepts ``GitAnalysis.lean`` with warnings treated as errors; the revisions changed no proof.
-We have no runtime measurements yet.
+We retain status 3 ahead of 4 and pair only exact content.
+For duplicate contents we pair removed and added paths in raw byte order within each object identity.
+The provider contract lives in ``ccm-ai``.
+The existing cost scenario stays in ``ccm-core``.
+We test the installed Git command and an in-process object reader before selecting a release adapter.
+The index has no tree ID until Git writes it, so we identify staged input by a digest of its ordered entries without writing an object.
+A successful history prefix at a shallow boundary is insufficient for a complete result.
+We require all objects needed by the baseline and distinguish an unavailable optional history from a failed comparison.
 
 References
 ----------
