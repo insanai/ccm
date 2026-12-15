@@ -93,6 +93,10 @@ impl Cache {
         for entry in entries.flatten() {
             let key = entry.file_name();
             let Some(key) = key.to_str() else { continue };
+            if key.starts_with('.') {
+                remove_abandoned(&entry);
+                continue;
+            }
             if key.len() == 64 && key.bytes().all(|c| c.is_ascii_hexdigit()) {
                 times.push((
                     entry.metadata().and_then(|m| m.modified()).ok(),
@@ -105,6 +109,19 @@ impl Cache {
         for (_, path) in times.into_iter().take(excess) {
             let _ = fs::remove_file(path);
         }
+    }
+}
+
+/// Removes a temporary entry that a crashed run left behind. A live writer renames its
+/// file within moments, so an hour-old temporary file has no owner.
+fn remove_abandoned(entry: &fs::DirEntry) {
+    let age = entry
+        .metadata()
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok());
+    if age.is_some_and(|age| age.as_secs() > 3600) {
+        let _ = fs::remove_file(entry.path());
     }
 }
 
