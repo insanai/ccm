@@ -5,6 +5,15 @@ use std::path::Path;
 
 fn main() -> std::process::ExitCode {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if std::env::args().nth(1).as_deref() == Some("cmd13") {
+        return match diagrams::discussion(root) {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Cannot generate CMD 0013 diagrams: {error}");
+                std::process::ExitCode::FAILURE
+            }
+        };
+    }
     let result = std::fs::create_dir_all(root.join("assets")).and_then(|_| {
         std::fs::write(root.join("assets/ccm-logo.svg"), logo::render(false))?;
         std::fs::write(root.join("assets/ccm-logo-mono.svg"), logo::render(true))?;

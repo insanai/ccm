@@ -1,7 +1,9 @@
 use std::fmt::Write;
 
 pub(super) fn render(kind: &str) -> String {
-    let (width, height) = if kind == "sequence" {
+    let (width, height) = if kind == "Git sequence" {
+        (900, 600)
+    } else if kind == "sequence" {
         (940, 650)
     } else {
         (900, 460)
@@ -18,6 +20,8 @@ pub(super) fn render(kind: &str) -> String {
         width, height, kind
     );
     match kind {
+        "Git architecture" => git_architecture(&mut s),
+        "Git sequence" => git_sequence(&mut s),
         "architecture" => architecture(&mut s),
         "sequence" => sequence(&mut s),
         "change" => change(&mut s),
@@ -272,5 +276,103 @@ fn economics(s: &mut String) {
         "Expected resource cost",
         "Sum disjoint activities; apply explicit repeat scenario",
         "#ede2f8",
+    );
+}
+
+pub(super) fn discussion(root: std::path::PathBuf) -> std::io::Result<()> {
+    let dir = root.join("docs/cmd/_static/diagrams");
+    std::fs::create_dir_all(&dir)?;
+    for name in ["architecture", "sequence"] {
+        std::fs::write(
+            dir.join(format!("git-{name}.svg")),
+            render(&format!("Git {name}")),
+        )?;
+    }
+    Ok(())
+}
+
+fn git_architecture(s: &mut String) {
+    let base = "#eee4fa";
+    let extra = "#d9f2ea";
+    text(s, 28, 36, "01   Measurements", 21, true);
+    text(s, 28, 218, "02   Optional suggestions", 21, true);
+    box_label(s, 28, 61, 228, "ccm-git", "Trees, blobs and paths", base);
+    box_label(
+        s,
+        316,
+        61,
+        246,
+        "Project + scan",
+        "Selection and changes",
+        base,
+    );
+    box_label(s, 626, 61, 246, "ccm-core", "Impact, checks and cost", base);
+    arrow(s, 256, 95, 314, 95, false);
+    arrow(s, 562, 95, 624, 95, false);
+    arrow(s, 439, 129, 439, 244, true);
+    text(s, 457, 181, "Selected chunks", 17, false);
+    box_label(s, 28, 246, 228, "ccm-embed", "Verified local files", extra);
+    box_label(s, 28, 369, 228, "ccm-candle", "Text encoder", extra);
+    arrow(s, 142, 314, 142, 367, true);
+    box_label(s, 316, 369, 246, "ccm-ai", "Provider contract", extra);
+    arrow(s, 256, 403, 314, 403, true);
+    arrow(s, 439, 369, 439, 316, true);
+    box_label(
+        s,
+        316,
+        246,
+        246,
+        "ccm-semantic",
+        "Rank related tests",
+        extra,
+    );
+    box_label(
+        s,
+        626,
+        246,
+        246,
+        "CLI report",
+        "Separate evidence fields",
+        "#fbe4f0",
+    );
+    arrow(s, 749, 129, 749, 244, false);
+    arrow(s, 562, 280, 624, 280, true);
+    text(s, 626, 382, "Solid   Required data", 18, true);
+    text(s, 626, 415, "Dashed   Optional data", 18, true);
+}
+
+fn git_sequence(s: &mut String) {
+    let xs = [90, 320, 560, 790];
+    for (x, label) in xs
+        .into_iter()
+        .zip(["CLI", "Git + core", "Index", "Provider"])
+    {
+        let _ = write!(s, r##"<path d="M{x} 70V550" stroke="#cdbad9"/>"##);
+        box_label(s, x - 76, 14, 152, label, "Local", "#eee4fa");
+    }
+    for (i, (a, b, label, reply)) in [
+        (0, 1, "Resolve and compare", false),
+        (1, 0, "Baseline and chunks", true),
+        (0, 2, "Look up exact inputs in the selected space", false),
+        (2, 3, "Encode misses only", false),
+        (3, 2, "Return vectors", true),
+        (2, 0, "Validate, rank and return suggestions", true),
+        (0, 1, "Read history if asked", false),
+        (1, 0, "Pair counts", true),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = 133 + 56 * i as i32;
+        arrow(s, xs[a], y, xs[b], y, reply);
+        text(s, xs[a].min(xs[b]) + 12, y - 10, label, 18, false);
+    }
+    text(
+        s,
+        28,
+        579,
+        "A complete cache hit skips both provider messages. The CLI emits one report.",
+        18,
+        true,
     );
 }

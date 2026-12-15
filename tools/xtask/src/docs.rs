@@ -238,3 +238,43 @@ fn capture(command: &mut Command) -> Result<Output, String> {
 fn error(value: impl std::fmt::Display) -> String {
     value.to_string()
 }
+
+/// Rebuild the figures, check the formal model and render the discussion catalog.
+pub(super) fn cmd13() -> Result<(), String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = root.join("docs/cmd");
+    let lean = crate::toolchain::require(
+        "lean",
+        "checking CMD 0013 proofs",
+        "Install Lean 4.19.0 and put lean on PATH.",
+    )
+    .or_else(|error| {
+        let home = std::env::var_os("ELAN_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| std::env::home_dir().map(|dir| dir.join(".elan")));
+        home.map(|dir| {
+            dir.join("bin")
+                .join(format!("lean{}", std::env::consts::EXE_SUFFIX))
+        })
+        .filter(|file| file.is_file())
+        .ok_or(error)
+    })?;
+    execute(
+        Command::new("cargo")
+            .current_dir(&root)
+            .args(["run", "--quiet", "-p", "ccm-art", "--", "cmd13"]),
+    )?;
+    execute(
+        Command::new(lean)
+            .current_dir(&catalog)
+            .args(["-DwarningAsError=true", "proofs/GitAnalysis.lean"]),
+    )?;
+    for action in ["check", "build"] {
+        execute(
+            Command::new("guidedog")
+                .current_dir(&catalog)
+                .args(["dsc", action]),
+        )?;
+    }
+    Ok(())
+}

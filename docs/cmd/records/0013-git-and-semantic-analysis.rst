@@ -1,0 +1,549 @@
+:cmd-number: 0013
+:cmd-title: Git history and local semantic analysis
+:cmd-state: discussion
+:cmd-type: Standards Track
+:cmd-authors: ["Vikrant Rathore"]
+:cmd-created: 2026-12-15
+:cmd-updated: 2026-12-15
+:cmd-discussion: No external discussion URL assigned
+:cmd-labels: ["architecture"]
+
+Git history and local semantic analysis
+=======================================
+
+Abstract
+--------
+
+We propose native Git comparisons and optional local retrieval of related code and tests.
+We install model files separately from the executable.
+We keep the existing rules for impact, verification and cost.
+
+Motivation and scope
+--------------------
+
+A change to a parser may have a corresponding test in a file that the dependency model omits.
+Git history tells us how often the files changed together.
+An embedding search can find a similar test even when the files have no shared history.
+We show each observation with its source so that a reviewer can judge it.
+Neither observation creates a dependency or discharges a check.
+
+Specification
+-------------
+
+We propose the following commands for a build with Git and local inference enabled.
+
+.. code-block:: console
+
+   $ ccm diff main...HEAD
+   $ ccm model install embeddinggemma-2
+   $ ccm diff main...HEAD --semantic --embedding-model embeddinggemma-2
+
+We resolve two explicit revisions to their trees.
+For the three-dot form we compare the unique merge base with the right revision.
+We report missing history or an ambiguous merge base.
+We use Git objects directly and leave the checkout untouched.
+We preserve both paths for a rename so that the existing artifact model can account for removal and addition.
+We distinguish binary changes from text hunks and report incomplete coverage.
+We apply the same source selection and byte limits as snapshot analysis where applicable.
+A change to selection rules can change the status of an unchanged blob.
+
+We follow the split between Anahita's independent AI interface and its embedding adapter.
+We keep the first interface small enough to test with a fixed set of vectors.
+
+* ``ccm-git`` uses gitoxide to read revisions, paths, blobs and hunks.
+  It supplies ordinary change records to the existing analysis.
+* ``ccm-ai`` defines an embedding provider, task, batch request, vector response and structured errors.
+  A provider identifies its model revision, output dimensions and supported tasks.
+  It returns one finite vector per input in input order.
+* ``ccm-embed`` owns the local model catalog, verified installation and opening a compatible local provider.
+  Each catalog entry specifies the runtime, files, tokenizer, task prompts, pooling, dimensions and context limit.
+* ``ccm-candle`` is the proposed experimental Rust provider.
+  It owns tensor operations and checkpoint loading.
+* ``ccm-semantic`` uses only the provider contract for inference.
+  It splits source into bounded chunks, records path and line ranges, caches vectors and ranks matches.
+  The CLI selects the provider and joins the results with the change report.
+
+We keep model identifiers independent of filenames.
+A model entry can select a compatible set of weights, configuration and tokenizer files.
+A new architecture may still require a new provider implementation.
+A future external provider can implement the same contract behind an explicit CLI selection.
+
+Data flow
+---------
+
+.. figure:: ../_static/diagrams/git-architecture.svg
+   :width: 100%
+   :align: center
+   :alt: Git trees feed selection and the core. Selected chunks and local vectors meet in retrieval. Only the report joins suggestions to measurements.
+
+   Data flows into the report along two paths.
+   The core receives no vectors.
+
+The CLI owns one run and constructs the adapters.
+We extract a shared selection and scan operation from ``ccm-project`` that accepts a repository relative path, mode, bounded bytes and effective selection context.
+The filesystem and Git adapters supply those inputs separately.
+We retain the filesystem stamp checks for mutable files.
+We avoid constructing fake filesystem paths for immutable blobs.
+We pass the resulting change records through the existing artifact lookup, including its unknown artifact diagnostic.
+We identify observations by path bytes, side and half-open byte range.
+We derive one-based inclusive line ranges only for display.
+An empty span records its insertion offset.
+
+.. figure:: ../_static/diagrams/git-sequence.svg
+   :width: 100%
+   :align: center
+   :alt: The CLI computes the baseline, looks up chunks, embeds misses, requests optional history and emits the report.
+
+   One successful local comparison after installation.
+   Dashed replies carry data back to the caller.
+
+We support ``ccm diff LEFT RIGHT``, ``ccm diff LEFT...RIGHT`` and, in a later phase, ``ccm diff --staged``.
+We resolve names once and record immutable object identities.
+The staged case compares HEAD with an index snapshot, using an empty tree for an unborn branch.
+We reject unmerged stages and an index changed during capture.
+The first release excludes unstaged changes.
+We never fetch a missing object implicitly.
+
+Axioms and scope of the model
+-----------------------------
+
+We make three assumptions explicit so that each proof has a testable boundary.
+
+* **A1.** Each snapshot is a finite partial map from raw paths to immutable entries.
+  Absence is a distinct value.
+  An entry includes mode, object kind and content identity.
+  We assume content identities distinguish the bytes under comparison.
+* **A2.** Selection is a total deterministic function on successfully read inputs.
+  Its context includes the policy version, scoped ignore rules, language settings and every other selection input.
+  A read error ends the comparison with a diagnostic.
+* **A3.** Only the task model supplies declared dependency edges.
+  Change seeds and verification inputs are fixed before retrieval.
+  Providers have no authority to write either input.
+
+These are hypotheses for a mathematical model.
+We discharge the implementation obligations with differential tests, resource limits and interface boundaries.
+The Lean development introduces no new axioms.
+
+Snapshot equivalence
+--------------------
+
+Let :math:`R_i(p)` denote the raw entry and :math:`C_i(p)` its effective context on side :math:`i`.
+We write :math:`S` for selection, returning absence for an excluded entry.
+We define the exact selected change set by
+
+.. math::
+
+   T_i(p) = S(p,R_i(p),C_i(p)), \qquad
+   D = \{p \mid T_0(p) \ne T_1(p)\}.
+
+We compare selected entries in the union of both path domains.
+We choose a candidate set :math:`K` covering every raw entry change and every possible context change.
+An affected ignore file can put a whole subtree into :math:`K`.
+When we cannot bound the affected scope, we enumerate both trees.
+
+**Lemma 1.** Restricting the exact comparison to :math:`K` returns :math:`D`.
+
+**Proof.** Outside :math:`K` both arguments agree by coverage.
+A2 gives equal selected entries.
+Hence :math:`D \subseteq K`.
+Inside :math:`K` we use the defining test for :math:`D`, so every reported member belongs to :math:`D`.
+This proves equality.
+
+For directory parity we compare the projection onto selected path and bytes with identical selection inputs.
+Git mode-only changes appear in a separate metadata field.
+We inventory symlinks and submodule references without following them.
+We keep binary and oversized entries visible with a reason for any missing analysis.
+A partial inventory cannot certify a complete comparison.
+Rename detection adds a pairing hint after the exact comparison.
+We never erase the two underlying path events.
+
+We fix a versioned line comparison algorithm, tie rule and context size in the report.
+The initial policy uses Myers edits, deletion first on ties, three lines of display context and LF delimiters.
+A final unterminated line is a line.
+For a text file with :math:`a` inserted and :math:`d` removed lines, conservation gives
+
+.. math::
+
+   L_1 - L_0 = a - d, \qquad \mathrm{churn}=a+d.
+
+Each insertion increments the length by one and each deletion decrements it by one.
+Summing the increments proves the identity.
+We count each edit once before adding display context.
+We scan each complete side before assigning lexical classes to edited lines because a multiline comment may begin outside the hunk.
+
+Declared impact
+---------------
+
+Let :math:`B` be the seed set and let :math:`E` point from an artifact to its dependents.
+We model the reachability part of CMD 0002 by
+
+.. math::
+
+   X_0=B,\qquad X_{j+1}=X_j \cup \{v \mid u \in X_j,\ (u,v) \in E\}.
+
+**Lemma 2.** On :math:`n` artifacts the iteration reaches the least closed superset of :math:`B` after at most :math:`n-|B|` strict expansions.
+
+**Proof.** Each strict expansion adds at least one artifact and none removes an artifact.
+For any closed superset, induction on the iteration places every new dependent in that superset.
+At equality the result is itself closed.
+Cycles therefore terminate.
+A queue with a visited set examines each reachable artifact once and each outgoing edge once.
+
+**Theorem 1.** Appending any list of suggested edges preserves declared impact.
+
+**Proof.** Project a list of tagged edges onto rows tagged declared.
+Projection distributes over concatenation and the projection of a list of suggestions is empty.
+The initial seeds agree by A3.
+Every iterate uses the same relation, so induction gives identical iterates.
+With the remaining inputs held fixed, the deterministic verification and cost functions receive identical arguments.
+
+The theorem covers an arbitrary provider result, even an adversarial ranking.
+It says nothing about the accuracy of the task model or completion under resource exhaustion.
+
+Historical evidence
+-------------------
+
+For a request of ``--history N`` we walk at most :math:`N` first-parent commits ending at the left comparison tree's commit.
+We compare each commit with its first parent, including a merge once.
+We compare a genuine root with the empty tree.
+We stop with incomplete coverage at a shallow boundary.
+We count a raw path at most once per commit and keep rename endpoints separate.
+For history we use tracked paths before source selection and label that population explicitly.
+
+Let :math:`I_t(p)` equal one when commit :math:`t` touches path :math:`p` and zero otherwise.
+For distinct paths define
+
+.. math::
+
+   n_p=\sum_t I_t(p),\qquad n_{pq}=\sum_t I_t(p)I_t(q),\qquad
+   h(q\mid p)=\frac{n_{pq}}{n_p}\quad(n_p>0).
+
+**Lemma 3.** The ratio belongs to :math:`[0,1]` whenever defined.
+
+**Proof.** Each product is nonnegative and bounded above by its first factor.
+Sum and divide by the positive denominator.
+At zero support we report unavailable.
+
+If a parser changed four times and its test changed in three of those commits, the observed fraction is :math:`3/4`.
+If the test changed ten times, the reverse fraction is :math:`3/10`.
+We show both counts and the window.
+A repository-wide formatting commit can inflate both counts.
+We claim neither causation nor a future failure probability.
+
+We restrict the first member of each pair to the requested changed paths.
+With :math:`m_t` touched paths and :math:`s_t` requested paths touched in commit :math:`t`, pair updates cost :math:`O(\sum_t s_t m_t)`.
+We bound work before expanding a large commit and mark missing coverage explicitly.
+
+Embedding and retrieval
+-----------------------
+
+We split UTF-8 text on line boundaries within the token budget after reserving prompts and special tokens.
+We split long lines at valid character boundaries and recheck token counts.
+We record skipped spans and never silently truncate.
+For each affected file we query chunks intersecting inserted lines on the right and removed lines on the left.
+We search selected right-side chunks outside the query file and its known rename counterpart.
+We deduplicate by target path using its highest scoring chunk.
+We preserve the winning source and target spans.
+A separate test-only view uses explicitly configured test paths.
+
+For valid token indicators :math:`m_i`, hidden states :math:`z_i` and the learned bias-free projection :math:`W`, let
+
+.. math::
+
+   M=\sum_i m_i,\qquad
+   v=\frac{1}{M}\sum_i m_i W z_i,\qquad
+   e_d=\frac{P_d v}{\|P_d v\|_2}.
+
+Here :math:`P_d` keeps the leading :math:`d` coordinates.
+We reject empty masks, zero norms, nonfinite values and unsupported dimensions.
+We apply the checkpoint's designated query and document prefixes.
+Only compatible roles in one model space may be compared.
+
+**Lemma 4.** Projecting the masked mean gives the same vector as averaging the projections in exact arithmetic.
+
+**Proof.** Distribute the linear map over the finite sum and factor out :math:`1/M`.
+Padding contributes zero.
+The proof does not justify changing the attention mask or averaging normalized token vectors.
+We test floating point agreement separately.
+
+For unit query and document vectors we rank by descending dot product.
+
+.. math::
+
+   s(q,x)=q^\mathsf{T}x,\qquad \|q-x\|_2^2=2-2s(q,x).
+
+Expanding the square and substituting the two unit norms proves the identity.
+Hence descending similarity and ascending Euclidean distance induce the same ordering in exact arithmetic.
+This argument applies within a dimension.
+For example, projecting :math:`(1,1)` and :math:`(1,-1)` onto their first coordinate and normalizing maps both to one although the original vectors are orthogonal.
+We must measure the effect of reducing dimension.
+
+We order equal finite scores by raw target path, target offset and then source identity.
+An exact scan for :math:`Q` queries against :math:`N` chunks costs :math:`O(QNd)` arithmetic operations.
+Raw float32 vector storage is :math:`4Nd` bytes before metadata.
+We stream candidates grouped by target file and retain the best five distinct targets in a bounded heap.
+We report uncovered queries explicitly.
+
+Rationale and alternatives
+--------------------------
+
+Candle supplies Rust tensor operations, but its reviewed Gemma 4 text path masks future tokens and returns last-token vocabulary logits.
+EmbeddingGemma 2 uses bidirectional full and sliding attention, a learned projection from 512 to 768 dimensions, mean pooling over valid tokens and normalization.
+Pooling generation logits cannot reproduce that encoder.
+
+We will prototype the text encoder alone on CPU with the reference tokenizer and task prefixes.
+We start with full vectors and compare them with the Transformers reference before we try quantization or hardware acceleration.
+For 256 dimensions we keep the first 256 components and normalize again.
+A smaller index does not reduce the weight download.
+We will measure the actual download even when the runtime loads only text tensors.
+
+Anahita's local adapter runs a separate llama.cpp server with GGUF weights.
+We can use that path as a comparison if the Candle prototype proves too costly to maintain.
+We do not assume that the same checkpoint format works in both runtimes.
+
+Security and operational considerations
+---------------------------------------
+
+Only explicit installation fetches model assets.
+We pin revisions, verify file sizes and SHA-256 digests against a trusted manifest and publish a complete installation atomically.
+A failed update leaves the previous installation usable.
+We keep installed models in the per-user data directory and disposable indexes in the cache directory.
+We never run model repository scripts or Git filters.
+Local analysis works offline and never falls back to an external service.
+A missing model produces an installation hint when semantic analysis is requested.
+
+We bound history depth, input bytes, token count, batch size and index space.
+We key cached vectors by blob identity, chunk boundaries, preprocessing version, task and complete provider configuration.
+We include path context when it contributes to the input.
+We never compare vectors from different embedding spaces.
+
+Provider and installation contracts
+-----------------------------------
+
+We keep the interface synchronous for the first local implementation.
+We expose the following conceptual signatures, with the CLI responsible for formatting errors.
+
+.. code-block:: rust
+
+   trait EmbedModel {
+       fn describe(&self) -> &ModelInfo;
+       fn embed(&mut self, batch: Batch<'_>) -> Result<Vec<Vector>, EmbedError>;
+   }
+
+A batch carries one role, ordered inputs, a dimension and a token budget.
+The adapter validates the response count, order identifiers when available, dimension, finite coordinates and norm before accepting the batch.
+A protocol with no response identifiers requires an ordered provider guarantee.
+We test it with distinct sentinels and repeated inputs.
+We reject a malformed batch as a unit.
+We keep the task interface independent of Candle types, model stores and transport.
+
+The CLI resolves ``--embedding-model`` through the installed catalog.
+We default to ``embeddinggemma-2`` for ``--semantic`` and preserve ``--model FILE`` for the task model.
+A build lacking the requested feature reports the missing capability.
+The proposed ``git`` and ``semantic`` features are independent.
+We require both for semantic revision comparison.
+We keep the dependency direction from the CLI to concrete providers and from providers to ``ccm-ai``.
+We pass a provider into retrieval so that a test double can exercise all ranking paths.
+
+Installation acquires a per-model lock and writes into a fresh directory on the same filesystem.
+We restrict catalog paths to relative children, refuse symlink traversal and reject excess bytes while streaming.
+We verify every asset before committing an immutable revision directory.
+We replace the active revision pointer atomically, keeping an existing reader pinned to its starting revision.
+On interruption we discard abandoned staging data under the lock.
+We validate the manifest and file identities before loading.
+A model identifier in project content cannot request installation or route code to a network endpoint.
+
+Cache correctness
+-----------------
+
+We separate the reusable vector store from the per-tree path inventory.
+One blob can occur at many paths.
+We include the complete rendered input, including prompts and any supplied path, in the vector identity.
+We include model asset digests, tokenizer, provider implementation, precision, role, pooling, dimension and preprocessing versions.
+We rebuild membership from the selected tree, even on a complete cache hit.
+A deleted path therefore disappears from the candidate set.
+We isolate private caches per repository, validate shapes and checksums on read and treat corruption as a miss.
+We keep raw source out of cache metadata.
+We expose an uncached mode for sensitive runs and reproducibility tests.
+
+**Conditional reuse lemma.** Suppose inference is deterministic for a fixed configuration and input.
+If a cache entry was produced by that function and the complete input and configuration match, substituting its vector preserves every score.
+
+**Proof.** Equal arguments give equal function values.
+Substitution in each dot product preserves the value and the deterministic tie order.
+Hash collisions, forged entries and changes in numerical execution violate the premises.
+A checksum detects accidental corruption and supplies no proof of origin.
+We record the backend and numerical settings and compare cold and warm runs on fixtures.
+
+Report and failure contract
+---------------------------
+
+We propose a separate versioned ``git-analysis-v1`` envelope in JSON.
+It contains resolved tree identities, selection and diff policy versions, the baseline, and optional history and retrieval sections.
+Each section states its status, coverage counts, limits reached and diagnostic codes.
+History records the window and pair counts.
+Retrieval records the embedding space, role templates, dimension, source and target spans and similarity.
+We encode non-UTF-8 paths losslessly as tagged hex bytes.
+We escape labels for terminal and HTML rendering.
+We omit source excerpts by default.
+
+For example, a query from a parser may retrieve an undeclared test.
+The following fragment illustrates one outcome with invented values.
+
+.. code-block:: json
+
+   {
+     "history": {"status": "complete", "joint": 3, "source": 4, "target": 10},
+     "retrieval": {
+       "status": "complete",
+       "matches": [{
+         "source": {"path": "parser.rs", "side": "right", "bytes": [40, 89]},
+         "target": {"path": "tests/tree.rs", "side": "right", "bytes": [10, 76]},
+         "score": 0.82
+       }]
+     }
+   }
+
+The reviewer can inspect the test and edit a future task model deliberately.
+We give the score no probability interpretation.
+We separate ``disabled``, ``complete``, ``partial`` and ``failed``.
+A successful search with no matches yields an empty list.
+A failed search has no ranked list.
+We preserve completed baseline fields on optional analysis failure and signal incomplete requested work with a nonzero exit.
+We preserve the existing pending-check outcome separately.
+We refuse a baseline certificate when mandatory inputs are missing.
+
+Backwards compatibility
+-----------------------
+
+Ordinary counting and directory comparisons require no model or network access.
+We keep Git and inference dependencies optional and leave the default executable free of external crate dependencies.
+The workspace dependency policy and release notices will need revision before we add the adapters.
+We keep semantic suggestions separate from baseline report fields and estimates.
+
+Acceptance criteria and implementation status
+---------------------------------------------
+
+This is a plan.
+No new command or provider ships with this record.
+
+1. Compare Git results with equivalent directory snapshots on fixtures covering additions, deletions, renames, binary files and changed ignore rules.
+   Add staged comparisons and bounded co-change counts after revision comparisons agree.
+2. Test the provider contract with a fake provider and test interrupted, corrupt and offline installations.
+   Verify that switching models invalidates incompatible vectors.
+3. Compare Candle with pinned reference outputs for code, queries, unequal padded batches and long inputs.
+   Require matching token IDs and cosine similarity of at least 0.999 for each full-precision test vector.
+   Record cold start, peak memory, throughput and executable size on supported targets before selecting a runtime.
+4. Rank related code and tests on held-out changes.
+   Compare recall at five results against lexical search and historical co-change counts.
+   Compare 256 and 768 dimensions and report time for cold and incremental indexing.
+   Confirm that enabling retrieval leaves verification and cost unchanged.
+5. Consider an external provider only after we specify endpoint selection, source disclosure and failure handling.
+
+Reproduction and proof coverage
+-------------------------------
+
+We use the Rust task runner pattern from Aje and the existing CCM artwork generator.
+With Lean 4.19.0, GuideDog and Cargo on PATH we run the following command from the repository root.
+
+.. code-block:: console
+
+   $ cargo xtask cmd13
+
+The task regenerates both SVG files, checks ``docs/cmd/proofs/GitAnalysis.lean`` with warnings treated as errors, validates the registry and builds HTML and PDF.
+The checked-in figures keep ordinary documentation builds independent of Lean.
+The Lean file uses the standard library.
+
+* ``candidate_complete`` proves the coverage implication of Lemma 1 for arbitrary context and selection types.
+* ``least`` proves the induction principle for the least reachable set in Lemma 2.
+* ``advisory_invariance`` proves Theorem 1 for lists of edges tagged by source.
+* ``support_bound`` proves the numerator bound of Lemma 3 for finite lists.
+
+We prove the remaining arithmetic on paper above.
+The executable proofs concern the abstract definitions.
+They do not verify the Rust implementation, Git object decoder or learned model.
+
+Adversarial review and revisions
+--------------------------------
+
+We challenged the draft with the following cases on 2026-12-15.
+Each case supplies a regression test for the proposed implementation.
+
+**An unchanged blob becomes visible.**
+A commit removes ``*.rs`` from a scoped ignore file.
+A raw blob diff misses the newly selected parser.
+We broadened candidate coverage in Lemma 1.
+A changed language override can also reclassify a selected file without changing its bytes.
+We rescan the affected scope for inventory totals and report reclassification separately from edits.
+We never derive a complete inventory from the edit list alone.
+
+**A suggestion masquerades as a declaration.**
+With seed A and no declared edges, promoting a suggested edge from A to B puts B in the closure.
+We require the application to assign the provenance tag and keep provider data out of the graph constructor.
+In a temporary negative test we replaced the suggested tag with the declared tag in the Lean statement and its proof.
+Lean rejected the proof because the new edge need not occur in the original relation.
+The trusted tag assignment remains an implementation obligation.
+
+**Identical vectors leak information across runs.**
+Two repositories may share a blob while their path context, task prompts or permissions differ.
+We isolate stores and validate tree membership.
+Even within a project we test a rename, a deletion and a role change on warm indexes.
+An old vector with the expected dimension can still belong to a different model.
+
+**Partial history can look conclusive.**
+A budget cut midway through a large commit could add the numerator without its denominator.
+We accumulate a complete commit locally and publish all its counts together.
+On exhaustion we stop before that commit and label the observed prefix.
+We report observed counts only and suppress ratios for an incomplete window.
+A root reached before the requested bound constitutes complete history.
+We never treat a shallow boundary as a root.
+
+**A benchmark can reveal its answer.**
+A patch that edits both parser and tests gives the retriever the test names and updated test text.
+For evaluation we query production edits alone and search the parent tree for existing tests.
+We freeze history at that parent, hide the commit message and future edits, and remove duplicate patches across splits.
+We use independently reviewed relevant test sets.
+We report unavailable new tests separately.
+For each query with a nonempty set of eligible relevant tests, recall at five is the fraction of that set returned in the first five distinct paths.
+We average over queries, publish the denominator and count failed searches as zero.
+We report paired differences per repository against each baseline.
+We defer default enablement until held-out results show a useful gain at an acceptable measured cost.
+
+**A high score hides a behavioral change.**
+Changing ``balance >= amount`` to ``balance > amount`` changes the equality case.
+Even a perfect retrieval score cannot justify retaining a check or lowering an estimate.
+We exclude automatic risk thresholds, intent gates and verification exemptions from this proposal.
+
+**The command line already has a model.**
+We separated the encoder flag from ``--model`` after checking the current parser.
+New subcommands also collide with existing positional directories.
+We dispatch only explicit subcommand forms and retain ``ccm -- diff model`` for literal paths.
+We document the ambiguity of old multi-path invocations before release.
+No fallback from an invalid analysis request may start a scan or an installation.
+
+Open questions
+--------------
+
+Which checkpoint and precision meet the measured memory and latency budgets on each target?
+Does semantic retrieval improve on the best baseline enough to justify indexing?
+
+Review history
+--------------
+
+On 2026-12-15 we reviewed the Candle and Transformers source and the Anahita crate boundaries.
+We have no runtime measurements yet.
+
+References
+----------
+
+* `Candle Gemma 4 text implementation <https://github.com/huggingface/candle/blob/e3e84bdddd7166561f862054a54a82fa49bde1b8/candle-transformers/src/models/gemma4/text.rs#L477-L649>`_
+* `Transformers EmbeddingGemma 2 encoder <https://github.com/huggingface/transformers/blob/7244d1e8328506e650b7d40a28312dcf29d77594/src/transformers/models/embedding_gemma2/modeling_embedding_gemma2.py#L490-L564>`_
+* `EmbeddingGemma 2 model card <https://huggingface.co/google/embeddinggemma-2>`_
+* `Gitoxide tree comparisons <https://docs.rs/gix/latest/gix/struct.Repository.html#method.diff_tree_to_tree>`_
+
+.. rubric:: Lifecycle event
+
+::
+
+   2026-12-15: prediscussion -> discussion. Assigned a permanent number and
+   opened for discussion.

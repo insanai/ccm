@@ -16,7 +16,7 @@ const USAGE: &str = concat!(
     " [PAIRS] [PATH]",
     " | corpus [--ccm PATH] [--no-cloc] [--cloc-processes N]",
     " SOURCE DESTINATION | docs [--no-pdf] [--no-screenshots]",
-    " | serve [--port N] [--no-pdf] | assets",
+    " | serve [--port N] [--no-pdf] | assets | cmd13",
     " | showcase [--terminal NAME] NAME=PATH...",
     " | dist TARGET [DIRECTORY] | checksums DIRECTORY | homebrew SHA256SUMS OUTPUT"
 );
@@ -36,6 +36,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let (command, rest) = arguments.split_first().ok_or(USAGE)?;
     match command.as_str() {
         "docs" | "assets" => docs::run(rest, command == "assets"),
+        "cmd13" if rest.is_empty() => docs::cmd13(),
         "bench" => bench::run(rest),
         "serve" => serve::run(rest),
         "corpus" => corpus::run(rest),

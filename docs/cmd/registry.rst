@@ -48,5 +48,8 @@ Discussion registry
    * - 0012
      - :doc:`records/0012-public-beta-releases-and-native-distribution`
      - committed
+   * - 0013
+     - :doc:`records/0013-git-and-semantic-analysis`
+     - discussion
 
 .. cmd-generated-end

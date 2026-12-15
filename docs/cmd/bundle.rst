@@ -18,5 +18,6 @@ Discussion reading order
    records/0010-accuracy-on-chromium
    records/0011-governed-selection-and-lexical-v5
    records/0012-public-beta-releases-and-native-distribution
+   records/0013-git-and-semantic-analysis
 
 .. cmd-generated-end

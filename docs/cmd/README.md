@@ -18,3 +18,9 @@ We use [workflow.rst](workflow.rst) for the commands. `guidedog dsc build` write
 Each PDF uses an RFC-style discussion layout, with a metadata panel, state badges, a status note and compact contents. The layout is embedded in the binary and copied here with `_templates/theme.typ` by `guidedog dsc init`. We can customize it in `_templates/discussion.typ`; ordinary books use `_templates/book.typ`.
 
 [CMD 0004](records/0004-competitive-counting-and-evidence-reports.rst) extends the CLI with parallel counting, scoped ignore rules, 55 lexical policies, reliable colors, and explicit finite behavioral outcomes. Runtime measurements and their limits are in [the performance report](../performance.rst).
+
+## Git history and local semantic analysis
+
+[CMD 0013](records/0013-git-and-semantic-analysis.rst) proposes Git comparisons and optional local retrieval.
+We run `cargo xtask cmd13` from the repository root with GuideDog and Lean 4.19.0 installed.
+The task regenerates the two SVG figures, checks the [Lean proofs](proofs/GitAnalysis.lean) and builds the discussion catalog in HTML and PDF.
