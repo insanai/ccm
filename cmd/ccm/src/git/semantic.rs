@@ -16,11 +16,19 @@ pub(super) fn retrieve(
     let cache = if opt.uncached {
         None
     } else {
-        Some(
-            ccm_embed::storage(true)?
-                .join("vectors")
-                .join(c.namespace()?),
-        )
+        let store = ccm_embed::storage(true)?;
+        let path = store.join("vectors").join(c.namespace()?);
+        ccm_embed::refuse_links(&store, &path).map_err(|_| {
+            Error::new(
+                "semantic-cache",
+                format!(
+                    "Refusing a symbolic link in the vector cache {}",
+                    path.display()
+                ),
+                "Remove the link inside the ccm cache directory, or pass --no-cache.",
+            )
+        })?;
+        Some(path)
     };
     let mut search = Search::new(
         &mut encoder,

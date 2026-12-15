@@ -60,8 +60,17 @@ pub fn storage(cache: bool) -> Result<PathBuf, Error> {
     Ok(root.join("ccm"))
 }
 
-fn safe(path: &Path) -> Result<(), Error> {
+/// Refuses a symbolic link at `path` or at any ancestor inside `store`, the `ccm` directory.
+///
+/// The user chooses the directories above `store`, and a system may link them, as macOS
+/// links `/var` to `/private/var`. We therefore trust them and check only what CCM creates.
+/// A path outside `store` is checked in full.
+pub fn refuse_links(store: &Path, path: &Path) -> Result<(), Error> {
+    let owned = path.starts_with(store);
     for p in path.ancestors() {
+        if owned && !p.starts_with(store) {
+            break;
+        }
         match p.symlink_metadata() {
             Ok(m) if m.is_symlink() => {
                 return Err(problem("Refusing a symbolic link in model storage"));
@@ -73,8 +82,8 @@ fn safe(path: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-fn asset_file(path: &Path, asset: &Asset) -> Result<File, Error> {
-    safe(path)?;
+fn asset_file(store: &Path, path: &Path, asset: &Asset) -> Result<File, Error> {
+    refuse_links(store, path)?;
     let file = File::open(path).map_err(problem)?;
     let info = file.metadata().map_err(problem)?;
     if !info.is_file() || info.len() != asset.1 {
@@ -83,8 +92,8 @@ fn asset_file(path: &Path, asset: &Asset) -> Result<File, Error> {
     Ok(file)
 }
 
-fn verify(path: &Path, asset: &Asset) -> Result<(), Error> {
-    let file = asset_file(path, asset)?;
+fn verify(store: &Path, path: &Path, asset: &Asset) -> Result<(), Error> {
+    let file = asset_file(store, path, asset)?;
     let digest = ccm_digest::digest_reader(file.take(asset.1 + 1)).map_err(problem)?;
     if digest != asset.2 {
         return Err(problem(format!("Invalid digest for {}", asset.0)));
@@ -92,8 +101,8 @@ fn verify(path: &Path, asset: &Asset) -> Result<(), Error> {
     Ok(())
 }
 
-fn load(dir: &Path, asset: &Asset) -> Result<Vec<u8>, Error> {
-    let file = asset_file(&dir.join(asset.0), asset)?;
+fn load(store: &Path, dir: &Path, asset: &Asset) -> Result<Vec<u8>, Error> {
+    let file = asset_file(store, &dir.join(asset.0), asset)?;
     let mut data = Vec::new();
     data.try_reserve_exact(asset.1 as usize + 1)
         .map_err(problem)?;
@@ -106,33 +115,42 @@ fn load(dir: &Path, asset: &Asset) -> Result<Vec<u8>, Error> {
     Ok(data)
 }
 
-fn root(model: &str) -> Result<PathBuf, Error> {
+/// Returns the data store for a known model; the model itself lives in `models/MODEL` below it.
+fn store(model: &str) -> Result<PathBuf, Error> {
     if model != MODEL {
         return Err(problem("Unknown embedding model"));
     }
-    Ok(storage(false)?.join("models").join(MODEL))
+    storage(false)
+}
+
+fn model_root(store: &Path) -> PathBuf {
+    store.join("models").join(MODEL)
 }
 
 /// Immutable model revision pinned by the built-in catalog.
-pub struct Installed(PathBuf);
+pub struct Installed {
+    store: PathBuf,
+    dir: PathBuf,
+}
 
 impl Installed {
     /// Validates the configuration and required files without loading tensor data.
     pub fn open(model: &str) -> Result<Self, Error> {
-        let dir = root(model)?.join(REVISION);
-        verify(&dir.join(FILES[1].0), &FILES[1])?;
-        asset_file(&dir.join(FILES[2].0), &FILES[2])?;
-        Ok(Self(dir))
+        let store = store(model)?;
+        let dir = model_root(&store).join(REVISION);
+        verify(&store, &dir.join(FILES[1].0), &FILES[1])?;
+        asset_file(&store, &dir.join(FILES[2].0), &FILES[2])?;
+        Ok(Self { store, dir })
     }
 
     /// Reads and verifies the tokenizer before decoding.
     pub fn tokenizer(&self) -> Result<Vec<u8>, Error> {
-        load(&self.0, &FILES[0])
+        load(&self.store, &self.dir, &FILES[0])
     }
 
     /// Reads and verifies the checkpoint before decoding.
     pub fn weights(&self) -> Result<Vec<u8>, Error> {
-        load(&self.0, &FILES[2])
+        load(&self.store, &self.dir, &FILES[2])
     }
 }
 
@@ -176,18 +194,19 @@ fn download(file: &Asset, path: &Path) -> Result<(), Error> {
 
 /// Downloads only the requested built-in model and publishes the entire revision atomically.
 pub fn install(model: &str) -> Result<PathBuf, Error> {
-    publish(&root(model)?, FILES, download)
+    publish(&store(model)?, FILES, download)
 }
 
 fn publish(
-    root: &Path,
+    store: &Path,
     files: &[Asset],
     fetch: impl Fn(&Asset, &Path) -> Result<(), Error>,
 ) -> Result<PathBuf, Error> {
-    safe(root)?;
+    let root = &model_root(store);
+    refuse_links(store, root)?;
     fs::create_dir_all(root).map_err(problem)?;
     let lock = root.join("install.lock");
-    safe(&lock)?;
+    refuse_links(store, &lock)?;
     let guard = File::options()
         .write(true)
         .create(true)
@@ -196,12 +215,16 @@ fn publish(
         .map_err(problem)?;
     guard.try_lock().map_err(problem)?;
     let dest = root.join(REVISION);
-    safe(&dest)?;
-    if dest.is_dir() && files.iter().all(|f| verify(&dest.join(f.0), f).is_ok()) {
+    refuse_links(store, &dest)?;
+    if dest.is_dir()
+        && files
+            .iter()
+            .all(|f| verify(store, &dest.join(f.0), f).is_ok())
+    {
         return Ok(dest);
     }
     let temp = root.join("staging");
-    safe(&temp)?;
+    refuse_links(store, &temp)?;
     if temp.exists() {
         fs::remove_dir_all(&temp).map_err(problem)?;
     }
@@ -209,12 +232,12 @@ fn publish(
     for f in files {
         let path = temp.join(f.0);
         fetch(f, &path)?;
-        verify(&path, f)?;
+        verify(store, &path, f)?;
     }
     // Preserve damaged data for diagnosis. A failed download never moves it.
     if dest.is_dir() {
         let damaged = root.join(format!("{REVISION}.corrupt"));
-        safe(&damaged)?;
+        refuse_links(store, &damaged)?;
         if damaged.exists() {
             return Err(problem(format!(
                 "Move {} aside before repair",
@@ -235,25 +258,46 @@ fn publish(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_store(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("ccm-{name}-{}", std::process::id()))
+    }
+
     #[test]
     fn interruption_corruption_retry_and_offline() {
-        let root = std::env::temp_dir().join(format!("ccm-install-{}", std::process::id()));
+        let store = temp_store("install");
         let files = &[Asset(
             "data",
             3,
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         )];
-        assert!(publish(&root, files, |_, _| Err(problem("interrupted"))).is_err());
-        assert!(publish(&root, files, |_, p| fs::write(p, b"bad").map_err(problem)).is_err());
-        assert!(!root.join(REVISION).exists());
-        publish(&root, files, |_, p| fs::write(p, b"abc").map_err(problem)).unwrap();
-        publish(&root, files, |_, _| panic!("offline")).unwrap();
-        let data = root.join(REVISION).join("data");
+        let dest = model_root(&store).join(REVISION);
+        assert!(publish(&store, files, |_, _| Err(problem("interrupted"))).is_err());
+        assert!(publish(&store, files, |_, p| fs::write(p, b"bad").map_err(problem)).is_err());
+        assert!(!dest.exists());
+        publish(&store, files, |_, p| fs::write(p, b"abc").map_err(problem)).unwrap();
+        publish(&store, files, |_, _| panic!("offline")).unwrap();
+        let data = dest.join("data");
         fs::write(&data, b"bad").unwrap();
-        assert!(publish(&root, files, |_, _| Err(problem("offline"))).is_err());
+        assert!(publish(&store, files, |_, _| Err(problem("offline"))).is_err());
         assert_eq!(fs::read(&data).unwrap(), b"bad");
-        publish(&root, files, |_, p| fs::write(p, b"abc").map_err(problem)).unwrap();
+        publish(&store, files, |_, p| fs::write(p, b"abc").map_err(problem)).unwrap();
         assert_eq!(fs::read(data).unwrap(), b"abc");
-        fs::remove_dir_all(root).unwrap();
+        fs::remove_dir_all(store).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_above_the_store_are_trusted_and_links_inside_are_refused() {
+        let base = temp_store("links");
+        let real = base.join("real");
+        fs::create_dir_all(real.join("ccm/elsewhere")).unwrap();
+        std::os::unix::fs::symlink(&real, base.join("home")).unwrap();
+        let store = base.join("home/ccm");
+        assert!(refuse_links(&store, &store.join("models/x")).is_ok());
+        std::os::unix::fs::symlink(real.join("ccm/elsewhere"), real.join("ccm/models")).unwrap();
+        assert!(refuse_links(&store, &store.join("models/x")).is_err());
+        assert!(refuse_links(&store, &store).is_ok());
+        fs::remove_dir_all(base).unwrap();
     }
 }

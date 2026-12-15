@@ -50,6 +50,8 @@ pub struct Options {
     /// Use a code retrieval prefix for queries.
     pub asymmetric: bool,
     /// Private cache root for this repository, or None.
+    ///
+    /// A link at the root disables the cache. The caller vouches for the directories above it.
     pub cache: Option<PathBuf>,
     /// Maximum number of tokens including special tokens.
     pub tokens: usize,

@@ -2,7 +2,7 @@
 use ccm_digest::hex_digest;
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static SERIAL: AtomicU64 = AtomicU64::new(0);
@@ -13,7 +13,8 @@ pub(super) struct Cache(Option<PathBuf>, usize);
 impl Cache {
     pub fn new(root: Option<PathBuf>) -> Self {
         let path = root.filter(|p| {
-            if p.ancestors().any(Path::is_symlink) {
+            // The caller checks the directories above; they may legitimately be links.
+            if p.is_symlink() {
                 return false;
             }
             let mut builder = fs::DirBuilder::new();
