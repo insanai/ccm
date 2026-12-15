@@ -215,3 +215,111 @@ fn ranges(out: &mut Buffer, d: &ccm_git::Delta, json: bool) {
         }
     }
 }
+
+/// Paths listed in the evolution section; the rest are counted in the window only.
+const EVOLUTION_PATHS: usize = 500;
+
+pub(super) fn evolution(out: &mut Buffer, e: &ccm_git::Evolution, json: bool) {
+    let status = if e.problem.is_some() {
+        "partial"
+    } else {
+        "complete"
+    };
+    let merges = e.commits.iter().filter(|c| c.merge).count();
+    if json {
+        let _ = write!(
+            out,
+            concat!(
+                r#"{{"status":"{}","code":{},"population":"program-first-parent","#,
+                r#""policy":"evolution-v1","window":{{"commits":{},"merges":{},"#,
+                r#""bytes_read":{},"paths":{}}},"commits":["#
+            ),
+            status,
+            e.problem.map_or("null".into(), quote),
+            e.commits.len(),
+            merges,
+            e.bytes_read,
+            e.paths.len()
+        );
+        for (i, c) in e.commits.iter().enumerate() {
+            if i != 0 {
+                out.push(',')
+            }
+            let _ = write!(
+                out,
+                "[{},{},{},{},{},{}]",
+                quote(&c.id),
+                c.time,
+                c.merge,
+                c.files,
+                c.added,
+                c.removed
+            );
+        }
+        out.push_str("],\"paths\":[");
+    } else {
+        let _ = writeln!(
+            out,
+            "Evolution {status}  {} commits, {merges} merges, {} paths  {}",
+            e.commits.len(),
+            e.paths.len(),
+            e.problem.unwrap_or("")
+        );
+    }
+    for (i, p) in e.paths.iter().take(EVOLUTION_PATHS).enumerate() {
+        if out.failed() {
+            break;
+        }
+        if json {
+            if i != 0 {
+                out.push(',')
+            }
+            evolution_path(out, p);
+        } else if i < 20 {
+            let _ = writeln!(
+                out,
+                "  {}  {} commits (run {}), +{} -{}, rework {}, renames {} ({} reversed)",
+                escape(&p.name),
+                p.commits,
+                p.streak,
+                p.added,
+                p.removed,
+                p.short_lived + p.restored,
+                p.renames,
+                p.reversals
+            );
+        }
+    }
+    if json {
+        out.push_str("]}");
+    }
+}
+
+fn evolution_path(out: &mut Buffer, p: &ccm_git::PathStat) {
+    let _ = write!(
+        out,
+        concat!(
+            r#"{{"path":{},"commits":{},"added":{},"removed":{},"short_lived":{},"#,
+            r#""restored":{},"renames":{},"reversals":{},"streak":{},"unscripted":{},"#,
+            r#""last":{},"examples":["#
+        ),
+        path(&p.name),
+        p.commits,
+        p.added,
+        p.removed,
+        p.short_lived,
+        p.restored,
+        p.renames,
+        p.reversals,
+        p.streak,
+        p.unscripted,
+        p.last
+    );
+    for (i, (before, after)) in p.examples.iter().enumerate() {
+        if i != 0 {
+            out.push(',')
+        }
+        let _ = write!(out, "[{},{}]", quote(before), quote(after));
+    }
+    out.push_str("]}");
+}

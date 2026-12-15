@@ -1,7 +1,52 @@
 use super::*;
 
+use crate::progress::Progress;
+use ccm_ai::{Batch, EmbedModel};
 use ccm_semantic::{Results, Search, Source, Span};
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+
+/// Shared progress of one retrieval: files added so far, the file total, and chunks.
+struct Tally {
+    files: Cell<(usize, usize)>,
+    chunks: Cell<usize>,
+    line: RefCell<Progress>,
+}
+
+impl Tally {
+    fn file_done(&self) {
+        let (done, total) = self.files.get();
+        self.files.set((done + 1, total));
+        self.draw();
+    }
+    fn draw(&self) {
+        let (done, total) = self.files.get();
+        let detail = format!("{} chunks embedded", self.chunks.get());
+        self.line.borrow_mut().update(done, total, "files", &detail);
+    }
+}
+
+/// Counts embedded chunks for the progress line; cache hits never reach the encoder.
+struct Counting<'a> {
+    inner: &'a mut dyn EmbedModel,
+    tally: &'a Tally,
+}
+
+impl EmbedModel for Counting<'_> {
+    fn space(&self) -> &str {
+        self.inner.space()
+    }
+    fn tokens(&self, text: &str) -> Result<usize, Error> {
+        self.inner.tokens(text)
+    }
+    fn embed(&mut self, batch: Batch<'_>) -> Result<Vec<Vec<f32>>, Error> {
+        let n = batch.inputs.len();
+        let rows = self.inner.embed(batch)?;
+        self.tally.chunks.set(self.tally.chunks.get() + n);
+        self.tally.draw();
+        Ok(rows)
+    }
+}
 
 pub(super) fn retrieve(
     out: &mut Buffer,
@@ -9,6 +54,8 @@ pub(super) fn retrieve(
     opt: &Options,
     args: &Args,
     current: &ccm_project::Report,
+    json: bool,
+    found: &mut Vec<(String, String, f64)>,
 ) -> Result<bool, Error> {
     let model = opt.model.as_deref().unwrap_or(ccm_embed::MODEL);
     let mut encoder = ccm_candle::Encoder::open(model)?;
@@ -30,8 +77,28 @@ pub(super) fn retrieve(
         })?;
         Some(path)
     };
+    let candidates: Vec<_> = current
+        .files
+        .iter()
+        .filter(|file| {
+            opt.tests.is_empty()
+                || opt
+                    .tests
+                    .iter()
+                    .any(|prefix| std::path::Path::new(&file.name).starts_with(prefix))
+        })
+        .collect();
+    let tally = Tally {
+        files: Cell::new((0, c.changes.len() + candidates.len())),
+        chunks: Cell::new(0),
+        line: RefCell::new(Progress::new("Embedding")),
+    };
+    let mut counting = Counting {
+        inner: &mut encoder,
+        tally: &tally,
+    };
     let mut search = Search::new(
-        &mut encoder,
+        &mut counting,
         ccm_semantic::Options {
             dimension,
             asymmetric: opt.asymmetric,
@@ -41,20 +108,12 @@ pub(super) fn retrieve(
     )?;
 
     let max = args.scan.max_file_bytes;
-    queries(&mut search, c, max)?;
-    for file in &current.files {
+    queries(&mut search, c, max, &tally)?;
+    for file in candidates {
         if !search.has_queries() {
             break;
         }
         let path = &file.name;
-        if !opt.tests.is_empty()
-            && !opt
-                .tests
-                .iter()
-                .any(|prefix| std::path::Path::new(path).starts_with(prefix))
-        {
-            continue;
-        }
         let data = c.read(&c.right, path, max)?;
         search.add(Source {
             path,
@@ -63,17 +122,18 @@ pub(super) fn retrieve(
             edits: None,
             counterpart: None,
         })?;
+        tally.file_done();
     }
     let result = search.finish();
-    let missing = c.details.iter().filter(|d| d.kind == "edit-limit").count();
-    show(
-        out,
-        args.format == Format::Json,
-        &result,
-        dimension,
-        opt.asymmetric,
-        missing,
+    drop(tally);
+    found.extend(
+        result
+            .matches
+            .iter()
+            .map(|m| (m.source.path.clone(), m.target.path.clone(), m.score)),
     );
+    let missing = c.details.iter().filter(|d| d.kind == "edit-limit").count();
+    show(out, json, &result, dimension, opt.asymmetric, missing);
     Ok(!result.skipped.is_empty() || missing > 0)
 }
 
@@ -158,7 +218,7 @@ fn show(out: &mut Buffer, json: bool, r: &Results, d: usize, asymmetric: bool, m
         out.push_str("]}")
     }
 }
-fn queries(search: &mut Search<'_>, c: &Comparison, max: u64) -> Result<(), Error> {
+fn queries(search: &mut Search<'_>, c: &Comparison, max: u64, tally: &Tally) -> Result<(), Error> {
     let details: BTreeMap<_, _> = c.details.iter().map(|d| (&d.name, d)).collect();
     let renames: BTreeMap<_, _> = c
         .details
@@ -199,6 +259,7 @@ fn queries(search: &mut Search<'_>, c: &Comparison, max: u64) -> Result<(), Erro
                 counterpart: renames.get(path).copied().or(d.from.as_deref()),
             })?;
         }
+        tally.file_done();
     }
     Ok(())
 }

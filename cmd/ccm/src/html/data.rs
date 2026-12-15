@@ -17,6 +17,7 @@ pub(super) const SCHEMA: &str = "ccm.html-data.v1";
 pub(super) fn render(
     bundle: &Bundle,
     args: &Args,
+    git: Option<&str>,
     limit: usize,
 ) -> Result<String, ccm_core::Error> {
     let mut out = String::new();
@@ -71,6 +72,18 @@ pub(super) fn render(
     comparison(bundle, &mut out);
     super::model_data::render(bundle, &mut out);
     economics(bundle, args, &mut out, limit)?;
+    if let Some(analysis) = &bundle.analysis {
+        // Names are repository data: keep a "</script>" inside one from ending the island.
+        let mut text = String::new();
+        crate::quality::render_json(analysis, &mut text);
+        out.push(',');
+        out.push_str(&text.replace('<', "\\u003c"));
+    }
+    if let Some(git) = git {
+        // Paths are repository data: keep a "</script>" inside a name from ending the island.
+        out.push_str(",\"git\":");
+        out.push_str(&git.replace('<', "\\u003c"));
+    }
     out.push('}');
     if out.len() > limit {
         return Err(crate::report::limit_error());

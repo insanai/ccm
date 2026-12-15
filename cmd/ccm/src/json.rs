@@ -3,6 +3,16 @@ use crate::{Args, Bundle, text};
 use ccm_core::Counts;
 use std::fmt::Write;
 
+/// Appends the `--quality` members when the run measured them.
+fn analysis(bundle: &Bundle, out: &mut Buffer) {
+    if let Some(analysis) = &bundle.analysis {
+        let mut text = String::new();
+        crate::quality::render_json(analysis, &mut text);
+        out.push_str(",\n  ");
+        out.push_str(&text);
+    }
+}
+
 pub(crate) fn render(bundle: &Bundle, args: &Args) -> Result<String, ccm_core::Error> {
     let mut out = Buffer::new(args.max_report_bytes);
     out.push_str("{\n  \"schema\":\"ccm.report.v3\",\n");
@@ -82,7 +92,9 @@ pub(crate) fn render(bundle: &Bundle, args: &Args) -> Result<String, ccm_core::E
     interaction(bundle, &mut out);
     out.push_str(",\n  \"behavioral_ambiguity\":");
     ambiguity(bundle, &mut out);
-    out.push_str(",\n  \"semantic_guarantee\":null\n}\n");
+    out.push_str(",\n  \"semantic_guarantee\":null");
+    analysis(bundle, &mut out);
+    out.push_str("\n}\n");
     out.finish()
 }
 

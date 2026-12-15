@@ -344,3 +344,22 @@ dialog.panel::backdrop { background: #16121b80; }
 .brand .theme { margin-left: auto; white-space: nowrap; font-size: .8rem; min-height: 32px; }
 h4 { font-size: .9rem; margin: 16px 0 8px; color: var(--muted); }
 .graph .arrow { color: var(--line-strong); }
+
+/* Insight sections: fused concern bars, the commit chart and flagged rows. */
+.concern { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.concern-bar { display: inline-block; width: 64px; height: 8px; border-radius: 4px;
+  background: var(--sunken); overflow: hidden; }
+.concern-bar > span { display: block; height: 100%; border-radius: 4px;
+  background: var(--accent); }
+.concern-value { min-width: 3ch; font-variant-numeric: tabular-nums; }
+figure.chart { margin: 8px 0 18px; }
+svg.commits { display: block; width: 100%; height: 160px; }
+svg.commits .axis { stroke: var(--line); stroke-width: 1; }
+svg.commits .added { fill: var(--s1); }
+svg.commits .removed { fill: var(--s2); }
+svg.commits g:hover rect { opacity: .7; }
+tr.flag td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.plain-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.plain-list li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.chips .chip[title] { cursor: help; }
+.places { display: flex; flex-direction: column; gap: 2px; }

@@ -14,6 +14,8 @@ mod json;
 mod language_report;
 mod notices;
 mod output;
+mod progress;
+mod quality;
 mod report;
 mod style;
 mod terminal;
@@ -47,6 +49,8 @@ struct Bundle {
     development: economics::Development,
     seeds: Vec<ArtifactId>,
     interaction: Option<ccm_core::InteractionReport>,
+    /// Duplication, risk signals and the attention ranking, with `--quality`.
+    analysis: Option<quality::Analysis>,
 }
 
 fn main() -> std::process::ExitCode {
@@ -106,7 +110,7 @@ fn run(words: Vec<String>) -> Result<u8, Error> {
     let output = match args.format {
         Format::Terminal => terminal::render(&bundle, &args, color),
         Format::Json => json::render(&bundle, &args),
-        Format::Html => html::render(&bundle, &args),
+        Format::Html => html::render(&bundle, &args, None),
         Format::Csv => delimited::csv(&bundle, &args),
         Format::Ndjson => delimited::ndjson(&bundle, &args),
     }?;
@@ -115,6 +119,12 @@ fn run(words: Vec<String>) -> Result<u8, Error> {
         2
     } else if pending(&args, &bundle) {
         3
+    } else if bundle
+        .analysis
+        .as_ref()
+        .is_some_and(|a| matches!(a.quality, Some(Err(_))))
+    {
+        4
     } else {
         0
     })
@@ -134,7 +144,35 @@ fn measure(args: &Args) -> Result<Bundle, Error> {
         .as_ref()
         .map(|before| compare_reports(before, &current, &args.scan))
         .transpose()?;
-    evaluate(args, current, baseline, changes)
+    let mut bundle = evaluate(args, current, baseline, changes)?;
+    if args.quality {
+        let max = args.scan.max_file_bytes;
+        let mut analysis = quality::Analysis::new(Some(quality::analyze(
+            &bundle.current.files,
+            &changed_names(&bundle),
+            |file, buffer| read_source(&file.path, max, buffer),
+        )));
+        if let Some(changes) = &bundle.changes {
+            analysis.ran(ccm_evidence::Channel::Size);
+            for c in changes {
+                let code = |side: Option<ccm_core::Counts>| side.map_or(0, |n| n.code);
+                let size = code(c.before).abs_diff(code(c.after));
+                analysis.add(ccm_evidence::Channel::Size, &c.name, size);
+            }
+        }
+        bundle.analysis = Some(analysis);
+    }
+    Ok(bundle)
+}
+
+/// Names of changed files, or none without a comparison.
+pub(crate) fn changed_names(bundle: &Bundle) -> std::collections::BTreeSet<&str> {
+    bundle
+        .changes
+        .iter()
+        .flatten()
+        .map(|c| c.name.as_str())
+        .collect()
 }
 
 fn evaluate(
@@ -201,6 +239,7 @@ fn evaluate(
         cost,
         seeds,
         interaction,
+        analysis: None,
     })
 }
 

@@ -35,6 +35,11 @@ pub(crate) fn render(
     if args.technical || args.by_file {
         technical(bundle, &mut out, &style);
     }
+    if let Some(analysis) = &bundle.analysis {
+        let mut text = String::new();
+        crate::quality::render_terminal(analysis, &mut text);
+        out.push_str(&text);
+    }
     crate::notices::render(bundle, args, &mut out, &style);
     out.push('\n');
     let report = out.finish()?;

@@ -38,24 +38,68 @@ function boot() {
       return fileContext(model, view, file);
     },
   };
-  const sections = [
-    ["overview", "Overview", null, renderOverview],
-    ["languages", "Languages", model.languageRows.length, renderLanguages],
-    ["directories", "Directories", countDirs(model.tree), renderDirectories],
-    ["files", "Files", model.files.length, renderFiles],
-  ];
+  // --html is the summary report; --html --technical is the detailed report.
+  model.detailed = Boolean(data.technical);
+  const g = data.git;
+  const sections = [["overview", "Overview", null, renderOverview]];
+  if (data.attention) {
+    sections.push(["attention", "Review first", data.attention.files.length, renderAttention]);
+  }
+  if (g) sections.push(["git", "Git", g.diff.files.length, renderGitChanges]);
+  sections.push(["languages", "Languages", model.languageRows.length, renderLanguages]);
+  sections.push(["directories", "Directories", countDirs(model.tree), renderDirectories]);
+  if (model.detailed) sections.push(["files", "Files", model.files.length, renderFiles]);
+  if (g && ran(g.evolution)) {
+    sections.push(["evolution", "Evolution", g.evolution.window.commits, renderEvolution]);
+  }
+  if (ran(data.quality)) {
+    sections.push(["duplication", "Duplication", data.quality.clones.classes.length,
+      renderDuplication]);
+    sections.push(["signals", "Signals", data.quality.signals.length, renderSignals]);
+  }
+  if (g && ran(g.history)) {
+    sections.push(["history", "History", g.history.pairs.length, renderHistory]);
+  }
+  if (g && ran(g.retrieval)) {
+    sections.push(["semantic", "Semantic", g.retrieval.matches.length, renderRetrieval]);
+  }
   if (data.budget) sections.push(["estimate", "Estimate", null, renderEstimate]);
   if (data.model) sections.push(["change", "Change", data.model.affected.length, renderChange]);
-  if (data.comparison) {
+  if (data.comparison && (model.detailed || !g)) {
     sections.push(["comparison", "Comparison", data.comparison.files.length, renderComparison]);
   }
+  const failed = failures(data);
+  if (failed.length) {
+    sections.push(["unavailable", "Unavailable", failed.length, (m) => renderFailed(failed)]);
+  }
   sections.push(["notices", "Coverage", data.notices.length, renderNotices]);
-  sections.push(["appendix", "Appendix", null, renderAppendix]);
+  if (model.detailed) sections.push(["appendix", "Appendix", null, renderAppendix]);
   app.textContent = "";
   for (const [, , , render] of sections) app.appendChild(render(model, view));
   renderNav(sections);
   themeToggle();
   follow(model, view);
+}
+
+// Optional analyses that were requested but failed, as [title, part] pairs.
+function failures(data) {
+  const parts = [["Quality", data.quality]];
+  if (data.git) {
+    parts.push(["Co-change history", data.git.history], ["Evolution", data.git.evolution],
+      ["Semantic retrieval", data.git.retrieval]);
+  }
+  return parts.filter(([, part]) => part && part.status === "failed");
+}
+
+function renderFailed(failed) {
+  const section = h("section", { id: "unavailable" });
+  section.appendChild(sectionHead("Unavailable analyses", "These analyses were requested "
+    + "but could not finish. The rest of the report is unaffected."));
+  for (const [title, part] of failed) {
+    section.appendChild(h("div", { class: "callout warn" }, h("strong", { text: title + ": " }),
+      part.message, h("br"), h("small", { text: part.hint })));
+  }
+  return section;
 }
 
 // Records the open drill-down in the address, so a link can reopen it.

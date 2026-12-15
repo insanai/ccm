@@ -139,8 +139,9 @@ fn optional_failure_preserves_baseline_and_pending_precedence() {
             .contains(r#""status":"failed""#)
     );
     for extra in [
-        "--html",
+        "--format=csv",
         "--history=0",
+        "--evolution=0",
         "--max-files=0",
         "--max-total-bytes=1",
         "--max-file-bytes=1",
@@ -233,4 +234,38 @@ fn a_mode_change_on_a_counted_file_is_metadata() {
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(text.contains(r#""kind":"metadata""#), "{text}");
     assert!(!text.contains("unselected"), "{text}");
+}
+
+#[test]
+fn evolution_quality_and_html_report() {
+    let r = Repo::new("sha1");
+    let body = |name: &str| {
+        format!("fn main() {{\n    let {name} = compute_value();\n    report({name});\n}}\n")
+    };
+    r.commit(&body("count"));
+    r.commit(&body("total"));
+    r.commit(&body("count"));
+    let out = r.diff(&["HEAD~", "HEAD", "--evolution", "10", "--quality"]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(text.contains(r#""policy":"evolution-v1""#), "{text}");
+    assert!(text.contains(r#""renames":2,"reversals":1"#), "{text}");
+    assert!(
+        text.contains(r#""examples":[["total","count"],["count","total"]]"#),
+        "{text}"
+    );
+    assert!(text.contains(r#""policy":"quality-v1""#), "{text}");
+    assert!(text.contains(r#""policy":"evidence-v1""#), "{text}");
+    assert!(text.contains(r#"[["parser.rs","#), "{text}");
+
+    let summary = r.diff(&["HEAD~", "HEAD", "--evolution", "10", "--html"]);
+    let page = String::from_utf8(summary.stdout).unwrap();
+    assert_eq!(summary.status.code(), Some(0));
+    assert!(page.contains("Summary report") && page.contains(r#""evolution":{"status""#));
+    let detailed = r.diff(&["HEAD~", "HEAD", "--html", "--technical"]);
+    assert!(
+        String::from_utf8(detailed.stdout)
+            .unwrap()
+            .contains("Detailed report")
+    );
 }

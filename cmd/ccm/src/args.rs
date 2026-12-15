@@ -39,6 +39,8 @@ pub(crate) struct Args {
     pub no_cost: bool,
     pub fail_on_pending: bool,
     pub verbose: bool,
+    /// Whether `--quality` asked for duplication, risk signals and the attention ranking.
+    pub quality: bool,
 }
 
 impl Default for Args {
@@ -69,6 +71,7 @@ impl Default for Args {
             no_cost: false,
             fail_on_pending: false,
             verbose: false,
+            quality: false,
         }
     }
 }
@@ -109,6 +112,7 @@ pub(crate) fn parse_for(
             "--no-cost" => args.no_cost = true,
             "--fail-on-pending" => args.fail_on_pending = true,
             "--verbose" | "-v" => args.verbose = true,
+            "--quality" => args.quality = true,
             flag if selection_option(flag, &mut words, &mut args)? => {}
             flag if crate::economics::option(flag, &mut words, &mut args)? => {}
             "--json" => args.format = Format::Json,
@@ -290,6 +294,7 @@ Optional commands:
   ccm diff LEFT...RIGHT     Compare from the unique merge base
   ccm diff --staged         Compare HEAD with the captured index
   --history N               Inspect 1..10000 first-parent commits on the left
+  --evolution N             Measure churn, rework and renames over 1..10000 commits
   --semantic                Retrieve related code with the semantic feature
   --embedding-model NAME    Choose an installed encoder (default embeddinggemma-2)
   --dimension 256|768       Choose vector width (default 768)
@@ -304,6 +309,9 @@ Reports:
   --by-file                 Show per-file details
   --format FORMAT           terminal, plain, json, html, csv, ndjson
   --json / --html           Machine or standalone web report shortcuts
+                            (--html is a summary; add --technical for full detail)
+  --quality                 Find duplicated code and lexical risk signals, and rank
+                            files for review by all available evidence
   -o, --output FILE         Save a report (existing files are protected)
   --force                   Replace an existing report atomically
   --color WHEN              auto, always, never (auto honors nonempty NO_COLOR)

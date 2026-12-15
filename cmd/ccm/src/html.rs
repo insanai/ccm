@@ -18,10 +18,15 @@ use std::fmt::Write;
 const THEME: &str = "try{var t=localStorage.getItem('guidedog-theme');\
     if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}";
 
-/// Renders the HTML report for `bundle` within `--max-report-bytes`.
+/// Renders the HTML report for `bundle` within `--max-report-bytes`. `git` is the JSON
+/// object of a Git comparison, embedded for the page script when present.
 /// Fails with the report-limit error when the page would exceed that budget.
-pub(crate) fn render(bundle: &Bundle, args: &Args) -> Result<String, ccm_core::Error> {
-    let island = data::render(bundle, args, args.max_report_bytes)?;
+pub(crate) fn render(
+    bundle: &Bundle,
+    args: &Args,
+    git: Option<&str>,
+) -> Result<String, ccm_core::Error> {
+    let island = data::render(bundle, args, git, args.max_report_bytes)?;
     let mut out = Buffer::new(args.max_report_bytes);
     out.push_str(include_str!("report-head.html"));
     out.push_str("<style>");
@@ -29,7 +34,7 @@ pub(crate) fn render(bundle: &Bundle, args: &Args) -> Result<String, ccm_core::E
     out.push_str("</style><script>");
     out.push_str(THEME);
     out.push_str("</script></head><body>");
-    header(bundle, &mut out);
+    header(bundle, args.technical, &mut out);
     out.push_str("<nav id=nav class=nav aria-label='Report sections'></nav>");
     out.push_str("<main id=app>");
     out.push_str(
@@ -50,12 +55,13 @@ pub(crate) fn render(bundle: &Bundle, args: &Args) -> Result<String, ccm_core::E
     out.push_str(include_str!("html/core.js"));
     out.push_str(include_str!("html/inventory.js"));
     out.push_str(include_str!("html/change.js"));
+    out.push_str(include_str!("html/insight.js"));
     out.push_str(include_str!("html/main.js"));
     out.push_str("</script></body></html>\n");
     out.finish()
 }
 
-fn header(bundle: &Bundle, out: &mut Buffer) {
+fn header(bundle: &Bundle, technical: bool, out: &mut Buffer) {
     out.push_str("<header class=masthead><div class=brand><div class=brand-mark>");
     out.push_str(include_str!("html/ccm-logo.svg"));
     out.push_str("</div><div><span class=eyebrow>CODE COUNTER MACHINE</span>");
@@ -74,6 +80,12 @@ fn header(bundle: &Bundle, out: &mut Buffer) {
         escape::text(ccm_scan::COUNT_POLICY),
         env!("CARGO_PKG_VERSION")
     );
+    out.push_str(if technical {
+        "<span class=chip>Detailed report</span>"
+    } else {
+        "<span class=chip title='Run with --technical for every table and the file \
+         explorer'>Summary report</span>"
+    });
     if bundle.model.is_some() {
         out.push_str("<span class=chip>Change model</span>");
     }

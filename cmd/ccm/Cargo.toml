@@ -13,8 +13,12 @@ description = "Source counts, change impact, evidence, and development cost scen
 ccm-core.workspace = true
 ccm-scan.workspace = true
 ccm-project.workspace = true
+ccm-clones.workspace = true
+ccm-signals.workspace = true
+ccm-evidence.workspace = true
 
 ccm-git = { workspace = true, optional = true }
+ccm-ai = { workspace = true, optional = true }
 ccm-embed = { workspace = true, optional = true }
 ccm-candle = { workspace = true, optional = true }
 ccm-semantic = { workspace = true, optional = true }
@@ -22,7 +26,7 @@ ccm-semantic = { workspace = true, optional = true }
 [features]
 git = ["dep:ccm-git"]
 gitoxide = ["git"]
-semantic = ["dep:ccm-embed", "ccm-candle/runtime", "dep:ccm-semantic"]
+semantic = ["dep:ccm-ai", "dep:ccm-embed", "ccm-candle/runtime", "dep:ccm-semantic"]
 
 [lints]
 workspace = true
