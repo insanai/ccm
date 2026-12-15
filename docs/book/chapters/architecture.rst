@@ -55,10 +55,10 @@ The output writer receives a completed string only after the rendering budget ha
 Few dependencies, explicit tools
 --------------------------------
 
-The default executable uses the Rust standard library and its own small modules.
-It has no external crate dependencies.
-This choice is useful for distribution, auditability, startup, and controlling the amount of code needed to understand a result.
-It does not require reimplementing a full compiler for every language.
+The standard executable includes Gitoxide for stored revisions and Candle for CPU inference.
+The lexical scan needs neither adapter.
+We can build the counter alone with ``cargo build -p ccm --no-default-features``.
+A standard build opens the encoder only when we request semantic retrieval.
 The policy tiers expose where generic definitions end and specialized handling begins.
 
 The book and artwork are development tools, not runtime services.

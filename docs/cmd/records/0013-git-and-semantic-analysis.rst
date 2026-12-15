@@ -523,20 +523,23 @@ Backwards compatibility
 -----------------------
 
 Ordinary counting and directory comparisons require no model or network access.
-We keep Git and inference dependencies optional and leave the default executable free of external crate dependencies.
+We enable both Git and local inference in the default Cargo feature set for RC.2.
+A source build with ``--no-default-features`` retains the smaller executable.
 We require Rust 1.100 throughout the workspace and retain the standard allocator.
 We keep semantic suggestions separate from baseline report fields and estimates.
 
 The subcommand words ``diff`` and ``model`` become reserved.
 We now scan these directories with ``ccm -- diff`` and ``ccm -- model``.
 This breaks a public beta invocation, so the release notes must state it.
-Released binaries keep the ``git`` and ``semantic`` features off until criteria 1 to 4 pass.
+RC.1 omitted both adapters from its release archives.
+For RC.2 we separate availability from execution.
+We ship the two adapters on all six targets, but only explicit installation downloads weights and only ``--semantic`` requests inference.
 
 Acceptance criteria and implementation status
 ---------------------------------------------
 
-Both adapters are available in source builds.
-The following criteria govern enabling them in published binaries.
+The following criteria guide evaluation of the adapters.
+We continue to require independent retrieval measurements before considering automatic execution.
 
 1. Compare Git results with equivalent directory snapshots on fixtures covering additions, deletions, renames, binary files and changed ignore rules.
    Include a newly added empty ignore file, a force-added ignored file, an LFS pointer, CRLF content and a repository whose configuration sets ``diff.renames`` and ``diff.algorithm``; that configuration must not change the output.
@@ -597,7 +600,7 @@ A second run reused all 94 vectors in 0.99 seconds at 369,016 KiB.
 Both runs used an empty PATH and produced identical matches and the same baseline as a comparison without retrieval.
 In separate trials 256 and 768 dimensions took 40.48 and 40.36 seconds from cold vector caches.
 Switching to asymmetric queries with cached documents took 11.14 and 10.80 seconds respectively.
-Before enabling these features by default we still need independent evaluation on more changes and resource measurements on the other release targets.
+Before recommending automatic retrieval we still need independent evaluation on more changes and resource measurements on the other release targets.
 
 Reproduction and proof coverage
 -------------------------------
@@ -666,7 +669,7 @@ We report unavailable new tests separately.
 For each query with a nonempty set of eligible relevant tests, recall at five is the fraction of that set returned in the first five distinct paths.
 We average over queries, publish the denominator and count failed searches as zero.
 We report paired differences per repository against each baseline.
-We defer default enablement until held-out results show a useful gain at an acceptable measured cost.
+We defer automatic retrieval until held-out results show a useful gain at an acceptable measured cost.
 
 **A high score hides a behavioral change.**
 Changing ``balance >= amount`` to ``balance > amount`` changes the equality case.

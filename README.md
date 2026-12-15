@@ -4,9 +4,9 @@
 
 **Measure the code. Understand the change.**
 
-[Download](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1) | [Website](https://insanai.github.io/ccm/) | [The book](https://insanai.github.io/ccm/book/) | [PDF](https://insanai.github.io/ccm/books/ccm-book-en.pdf) | [Design](https://insanai.github.io/ccm/decisions/)
+[Download](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.2) | [Website](https://insanai.github.io/ccm/) | [The book](https://insanai.github.io/ccm/book/) | [PDF](https://insanai.github.io/ccm/books/ccm-book-en.pdf) | [Design](https://insanai.github.io/ccm/decisions/)
 
-[![Release 1.0.0-rc.1](https://img.shields.io/badge/release-1.0.0--rc.1-7341aa)](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1)
+[![Release 1.0.0-rc.2](https://img.shields.io/badge/release-1.0.0--rc.2-7341aa)](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.2)
 [![Build and test status](https://github.com/insanai/ccm/actions/workflows/ci.yml/badge.svg)](https://github.com/insanai/ccm/actions/workflows/ci.yml)
 [![LGPL 3.0 or later](https://img.shields.io/badge/license-LGPL--3.0--or--later-ee77ad)](COPYING.LESSER)
 
@@ -21,46 +21,49 @@ When we are planning or reviewing a change, CCM goes beyond simple line counting
 
 Every run produces the same underlying analysis at the level of detail we need: a clean terminal summary for daily development, a standalone HTML report for team and stakeholder reviews, and structured JSON, NDJSON, or CSV output for CI pipelines, dashboards, and AI agents.
 
-CCM is written in Rust and the default executable has **no external crate dependencies**.
+CCM is written in Rust.
+**Git comparisons and local semantic retrieval are built into every RC.2 archive.**
 It runs entirely on the local machine, never executes the code it scans, and never sends source code or telemetry to an external service.
 
-**New in RC.1** | [Find a related test](#which-test-did-the-diff-leave-out) | [Review duplicated code](#review-a-change-in-rc1) | [Inspect revision history](#git-comparisons-and-local-retrieval)
+**New in RC.2** | [Find a related test](#which-test-did-the-diff-leave-out) | [Review duplicated code](#review-a-change-in-rc2) | [Inspect revision history](#git-comparisons-and-local-retrieval)
 
 ## Which test did the diff leave out?
 
-Suppose we change how a parser measures a string.
+We asked CCM to review a change to its own diff engine.
+Before [commit 91e3b45](https://github.com/insanai/ccm/commit/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018), adding a file with more than 1,024 lines could make the comparison report incomplete.
+The fix was simple.
+When the old file is empty, every line is an insertion.
+There is no need to search for a shorter edit script.
 
-```diff
--pub fn length(input: &str) -> usize { input.len() }
-+pub fn length(input: &str) -> usize { input.chars().count() }
-```
-
-The staged diff contains one changed line in `parser.rs`.
-Which test should we open first?
-With the optional Git and semantic features built and the encoder installed, we can ask CCM.
+**Should a 1,100-line replacement now pass too?**
+We looked for an existing test that would settle the question.
+From a clone of CCM with the full history, we ran the following commands with the RC.2 executable.
 
 ```sh
-ccm diff --staged --history 100 --semantic --test-path tests --json
+ccm model install embeddinggemma-2
+ccm diff ab33045 91e3b45 --include-ext rs --history 50 --semantic \
+  --test-path cmd/ccm/tests --test-path crates/ccm-git/tests \
+  --test-path crates/ccm-candle/tests --test-path crates/ccm-semantic/tests \
+  --json > review.json
 ```
 
-In a small demonstration repository we ran this command against seven test files.
+We limited the comparison to Rust and searched the six integration test files present in those four directories.
+All six were unchanged by the commit.
 
-* **Follow the change.** Gitoxide read the staged bytes directly from the index.
-  CCM compared them with HEAD and classified the edit in the context of the complete file.
-* **Look beyond the diff.** The local encoder ranked `tests/limits.rs` first, with a similarity of 0.795.
-  The report points to the matching byte ranges on both sides.
-* **Check the history.** The two files appeared together in one of the two commits available.
-  That is one observation, and we can inspect it before drawing a conclusion.
+| Top matches for `edits.rs` | Similarity | Shared commits in the preceding 50 |
+| --- | ---: | ---: |
+| `cmd/ccm/tests/git.rs` | 0.806 | 0 |
+| `crates/ccm-git/tests/parity.rs` | 0.798 | 1 |
+| `crates/ccm-candle/tests/encoder.rs` | 0.790 | 0 |
 
-The test checked that `"abc"` has length three.
-Both implementations pass.
-A better next test uses `"é"`, which occupies two UTF-8 bytes and contains one Unicode scalar value.
-Do we mean to enforce a byte limit or count scalar values?
+The first match points to [the CLI test for staged conflicts and the edit limit](https://github.com/insanai/ccm/blob/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018/cmd/ccm/tests/git.rs#L157-L169).
+It replaces one existing line with 1,100 lines and expects exit status 4.
+The old side contains text, so the general edit limit still applies.
+We can keep this test alongside the new whole-file test.
 
-CCM found the test.
-We supplied the boundary case and still need to decide the rule.
-The score measures similarity, and the suggestion leaves the declared checks and budget unchanged.
-[CMD 0013](docs/cmd/records/0013-git-and-semantic-analysis.rst) explains the design, measurements and limits.
+The similarity score tells us where to look.
+The assertion tells us what behavior to preserve.
+[CMD 0013](docs/cmd/records/0013-git-and-semantic-analysis.rst) describes the retrieval algorithm and its limits.
 
 [![Standalone CCM review report](docs/shared/_static/report.png)](https://insanai.github.io/ccm/_static/report.html)
 
@@ -74,8 +77,8 @@ The score measures similarity, and the suggestion leaves the declared checks and
 * **Accurate handling of mixed files:** Explicit counting rules for UI components, documentation markup, fenced code blocks in Markdown, strings, nested comments, and embedded languages such as scripts and styles inside HTML.
 * **Predictable file selection:** Respects scoped ignore files (such as `.gitignore`), filters out generated files, supports file-extension overrides, and enforces explicit limits on memory, file size, and worker threads.
 * **Review priorities.** Exact clones and lexical risk signals identify places worth reading first.
-* **Native Git comparisons.** Optional Gitoxide support compares staged changes, two revisions or a branch against its merge base.
-* **Local test discovery.** Optional Candle inference ranks up to five related files per changed source, with a separate, verified EmbeddingGemma 2 installation.
+* **Native Git comparisons.** Gitoxide compares staged changes, two revisions or a branch against its merge base.
+* **Local test discovery.** Candle ranks up to five related files per changed source, with a separate, verified EmbeddingGemma 2 installation.
 * **Code evolution.** First-parent history reveals churn, restored lines and reversed identifier renames.
 * **Change impact analysis:** Exact byte-level file comparisons between two snapshots, paired with an optional dependency model that traces paths from modified files to affected downstream components.
 * **Verification and test reuse:** Tracks which checks are invalidated by a change, which previous test or review results still hold, and when combining two changes triggers shared or additional integration checks.
@@ -97,9 +100,9 @@ The [measurement record](docs/performance.rst) documents the hardware, methodolo
 
 ## Download and run
 
-**To try RC.1**, [download a native archive](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1) or [build from source](#build-and-contribute).
-The native archives include `--quality`.
-Git comparisons and local retrieval are opt-in source features.
+**To try RC.2**, [download a native archive](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.2) or [build from source](#build-and-contribute).
+The native archives and Homebrew formula include `--quality`, `ccm diff` and local model support.
+Only `ccm model install embeddinggemma-2` downloads the model.
 
 On macOS and Linux, the quickest way to install CCM is through the [CCM Homebrew tap](https://github.com/insanai/homebrew-ccm):
 
@@ -112,7 +115,7 @@ ccm .
 The tap follows the GitHub Latest channel and installs the matching x86-64 or ARM64 binary after verifying its SHA-256 checksum.
 An automated workflow checks for new releases every hour and can also be triggered on demand.
 
-We can also download prebuilt archives and the PDF book directly from [Release 1.0.0-rc.1](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1).
+We can also download prebuilt archives and the PDF book directly from [Release 1.0.0-rc.2](https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.2).
 
 | Platform | Archive | Build target |
 | --- | --- | --- |
@@ -130,8 +133,8 @@ The `SHA256SUMS` file covers all six platform archives and the PDF book.
 For example, to download, verify, and run CCM on Linux x86-64:
 
 ```sh
-curl -fLO https://github.com/insanai/ccm/releases/download/v1.0.0-rc.1/ccm-linux-amd64.tar.gz
-curl -fLO https://github.com/insanai/ccm/releases/download/v1.0.0-rc.1/SHA256SUMS
+curl -fLO https://github.com/insanai/ccm/releases/download/v1.0.0-rc.2/ccm-linux-amd64.tar.gz
+curl -fLO https://github.com/insanai/ccm/releases/download/v1.0.0-rc.2/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 tar -xzf ccm-linux-amd64.tar.gz
 ./ccm-linux-amd64/ccm .
@@ -158,7 +161,7 @@ Color output is automatic on supported terminals, can be disabled by setting a n
 Running `ccm --help` lists all file selection, reporting, cost override, and resource limit options.
 Rather than silently guessing or inventing numbers, CCM explicitly reports unknown file types and any files skipped due to configured limits.
 
-## Review a change in RC.1
+## Review a change in RC.2
 
 We can open a review with the files that share the most duplicated code or carry the strongest lexical risk signals.
 The summary explains why each file ranks highly.
@@ -169,24 +172,22 @@ ccm . --quality --html -o review.html
 ccm . --quality --html --technical -o detail.html
 ```
 
-With the Git feature we can add the history of churn, rework and reversed renames to the same review.
+We can add the history of churn, rework and reversed renames to the same review.
 The ranking helps us decide where to look first.
 Only declared dependencies and verification evidence determine which checks remain open.
 
 ## Git comparisons and local retrieval
 
-We enable native Gitoxide comparisons at build time with the `git` feature.
-The optional `semantic` feature adds CPU inference through Candle.
-Release archives leave both features off.
-From the CCM source directory we can build and try the following commands.
+The standard binary reads Git objects with Gitoxide and runs the text encoder on CPU with Candle.
+We can start immediately with the first three commands inside a Git repository.
+We install the model once for the last command.
 
 ```sh
-cargo build --locked --release --features git,semantic
-target/release/ccm diff HEAD~1 HEAD --json
-target/release/ccm diff --staged
-target/release/ccm diff main...HEAD --history 100 --evolution 100 --quality --html -o change.html
-target/release/ccm model install embeddinggemma-2
-target/release/ccm diff main...HEAD --semantic --test-path tests --json
+ccm diff HEAD~1 HEAD --json
+ccm diff --staged
+ccm diff main...HEAD --history 100 --evolution 100 --quality --html -o change.html
+ccm model install embeddinggemma-2
+ccm diff main...HEAD --semantic --test-path tests --json
 ```
 
 We compare stored objects without running Git, applying checkout filters or fetching missing history.
@@ -195,21 +196,14 @@ Only explicit model installation uses curl and downloads about 1.52 GB into the 
 Analysis runs offline.
 We can repeat `--test-path` to restrict candidates, choose `--dimension 256` or `768`, try `--asymmetric` queries or disable the vector cache with `--no-cache`.
 
-In a separate Linux trial with 13 query chunks and 81 document chunks, the first run took 40.10 seconds and the repeat took 0.99 seconds.
-The second run reused all 94 vectors.
-On that small sample retrieval tied lexical search and co-change history on recall at five.
-We need more labelled changes to measure the benefit across projects.
+On Linux x86-64 the CCM example above took 44.86 seconds with an empty vector cache and 1.28 seconds on a repeat run.
+The second run reused all 65 vectors and returned the same five matches.
+These timings describe one run on one machine.
 
 The terminal, JSON and HTML reports keep suggestions separate from verification and cost.
 Status 4 signals partial or failed optional analysis, including unavailable edits.
 Pending checks with `--fail-on-pending` take precedence and return 3.
 We use `ccm -- diff` or `ccm -- model` to scan a directory with a reserved name.
-
-To install the feature-enabled CLI for use in other repositories, run the following command from the CCM checkout.
-
-```sh
-cargo install --path cmd/ccm --locked --features git,semantic
-```
 
 ## Why a different cost method?
 
@@ -261,6 +255,8 @@ Automatic semantic dependency extraction from source code, cryptographically sig
 ## Build and contribute
 
 Building CCM from source requires Rust 1.100 or later.
+For a smaller build without Git or inference we use `cargo build --locked --release -p ccm --no-default-features`.
+We can add `--features git` to that command for Git alone.
 Our release workflows build with Rust 1.100.0 and continuously test the minimum supported Rust version.
 
 ```sh

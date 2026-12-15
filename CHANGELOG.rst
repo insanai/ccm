@@ -1,6 +1,20 @@
 Changes in CCM
 ===============
 
+1.0.0-rc.2 - 2026-12-15
+-----------------------
+
+Every release archive and the Homebrew formula now include native Git comparisons and local CPU inference.
+We can inspect staged changes, compare revisions and measure history without compiling CCM.
+We install EmbeddingGemma 2 separately with ``ccm model install embeddinggemma-2``.
+Only ``--semantic`` requests retrieval.
+Existing verified installations work unchanged.
+The lexical-v5 counts, declared checks and cost calculations are unchanged.
+
+For a smaller executable we use ``cargo build --release --locked -p ccm --no-default-features``.
+We can add ``--features git`` for Git alone.
+The README and book now use CCM's own history to demonstrate retrieval of an unchanged test.
+
 1.0.0-rc.1 - 2026-12-15
 -----------------------
 

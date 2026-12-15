@@ -37,7 +37,7 @@ This scope is conservative about what a file-level observation can justify.
 Comparing Git revisions
 -----------------------
 
-A source build with the ``git`` feature compares two stored trees without a checkout.
+The standard executable compares two stored trees without a checkout.
 
 .. code-block:: sh
 
@@ -59,24 +59,80 @@ Both are suggestions for a reviewer.
 Neither adds a dependency edge or discharges a check, so the closure and the estimate below stay the same.
 CMD 0013 states the contract and its proofs.
 
-Finding a test outside the diff
--------------------------------
+CCM reviews its own diff engine
+--------------------------------
 
-Consider the one-line change from ``input.len()`` to ``input.chars().count()`` in a Rust parser.
-We staged this change in a small repository with seven test files and two commits.
+We asked CCM to review a change to its own diff engine.
+Before `commit 91e3b45 <https://github.com/insanai/ccm/commit/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018>`_, adding a file with more than 1,024 lines could make the comparison report incomplete.
+The fix was simple.
+When the old file is empty, every line is an insertion.
+There is no need to search for a shorter edit script.
+
+**Should a 1,100-line replacement now pass too?**
+We looked for an existing test that would settle the question.
+From a clone of CCM with the full history, we ran the following commands with the RC.2 executable.
 
 .. code-block:: sh
 
-   ccm diff --staged --history 100 --semantic --test-path tests --json
+   ccm model install embeddinggemma-2
+   ccm diff ab33045 91e3b45 --include-ext rs --history 50 --semantic \
+     --test-path cmd/ccm/tests --test-path crates/ccm-git/tests \
+     --test-path crates/ccm-candle/tests --test-path crates/ccm-semantic/tests \
+     --json > review.json
 
-The encoder ranked ``tests/limits.rs`` first with a score of 0.795.
-The history section reported one shared commit, the initial addition of the parser and that test.
-That observation alone tells us little.
-Opening the suggested test showed that it checked only ``"abc"``.
-Both implementations return three for this string.
-For ``"é"`` the old implementation returns two UTF-8 bytes and the new one counts one Unicode scalar value.
-The reviewer can now ask which unit the interface promises and add a test for it.
-The report locates the example and leaves that decision to us.
+We limited the comparison to Rust and searched the six integration test files present in those four directories.
+All six were unchanged by the commit.
+
+.. list-table:: Top matches for ``edits.rs`` in CCM
+   :header-rows: 1
+   :widths: 54 20 26
+
+   * - Test file
+     - Similarity
+     - Shared commits in the preceding 50
+   * - ``cmd/ccm/tests/git.rs``
+     - 0.806
+     - 0
+   * - ``crates/ccm-git/tests/parity.rs``
+     - 0.798
+     - 1
+   * - ``crates/ccm-candle/tests/encoder.rs``
+     - 0.790
+     - 0
+
+The first match points to `the CLI test for staged conflicts and the edit limit <https://github.com/insanai/ccm/blob/91e3b45beec7bfa9f49e5e2ce98eaa33c10bc018/cmd/ccm/tests/git.rs#L157-L169>`_.
+It replaces one existing line with 1,100 lines and expects exit status 4.
+The old side contains text, so the general edit limit still applies.
+We can keep this test alongside the new whole-file test.
+
+The similarity score tells us where to look.
+The assertion tells us what behavior to preserve.
+
+Reading the evidence
+~~~~~~~~~~~~~~~~~~~~
+
+Gitoxide compared the stored trees of the parent and the fix.
+In ``crates/ccm-git/src/edits.rs`` we counted 25 added code lines, three added comment lines and one added blank line.
+The edit removed one code line and one comment line.
+The changed documentation file appears in the raw inventory but falls outside ``--include-ext rs``.
+
+We checked ``history.window.commits`` before interpreting the counts.
+The window ended at the parent and contained 50 first-parent commits.
+The edit engine had changed only once there, alongside the parity test.
+History alone supplied no link to the CLI test.
+
+The winning target span in ``retrieval.matches`` was the half-open byte range ``[3942, 5322)`` in ``cmd/ccm/tests/git.rs`` at the right revision.
+It covers lines 133 through 188, including the assertion at line 164.
+The third match concerns encoder tests, so we should inspect even close scores before acting on them.
+The scores are similarities, not probabilities.
+
+We ran the Linux x86-64 musl executable with six Rayon threads and 768-dimensional float32 vectors.
+The first run embedded six query chunks and 59 candidate chunks in 44.86 seconds.
+The second reused all 65 vectors in 1.28 seconds and returned the same five matches in the same order.
+We also compared the ``baseline`` member with a run using the same revisions and Rust selection alone.
+It was identical.
+These measurements describe this machine and snapshot.
+They do not establish a general advantage over lexical search.
 
 Where to look first
 -------------------

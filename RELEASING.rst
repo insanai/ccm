@@ -2,7 +2,7 @@ Releasing CCM
 ==============
 
 We release one workspace version and identify it with a matching ``v`` tag.
-We published ``v1.0.0-rc.1`` as a regular GitHub release and marked it Latest for Homebrew.
+We publish ``v1.0.0-rc.2`` as a regular GitHub release and mark it Latest for Homebrew.
 The package license remains LGPL-3.0-or-later.
 
 Release inputs
@@ -19,8 +19,8 @@ We use ``jj`` for local commits and bookmarks; the Git backend supplies the SSH 
 
    jj bookmark set main -r @-
    jj git push --remote origin --bookmark main
-   git tag -a v1.0.0-rc.1 -m "Release CCM 1.0.0-rc.1" HEAD
-   git push origin v1.0.0-rc.1
+   git tag -a v1.0.0-rc.2 -m "Release CCM 1.0.0-rc.2" HEAD
+   git push origin v1.0.0-rc.2
 
 The main-branch CI must pass before we create the release tag.
 We do not move a published release tag to another commit.
@@ -58,8 +58,11 @@ An ordinary ``workflow_dispatch`` builds and checks the same artifacts without p
 Its optional ``tag`` input rebuilds and publishes an existing tag with the current workflow, which lets us recover a packaging failure without moving that tag.
 Every checkout and build manifest still identifies the original tagged source.
 A tag push publishes with ``gh release create --verify-tag`` only after every required build passes.
-The workflow initially marks suffixed versions as prereleases.
-For RC.1 we ran ``gh release edit v1.0.0-rc.1 --prerelease=false --latest`` to promote the existing release without changing its tag or assets.
+The workflow marks release candidates and final versions as Latest.
+Other suffixed versions are prereleases.
+We test the packaged CLI against HEAD and an unavailable encoder identifier to verify that both adapters are present without downloading a model.
+The Homebrew test checks the staged comparison in a new repository.
+
 The publishing job receives repository write permission; the build jobs receive read permission.
 
 The separate Pages workflow installs the same checksum-pinned Guidedog release and runs ``guidedog ssg build docs --out docs/_build/site``.

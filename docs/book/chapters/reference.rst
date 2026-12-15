@@ -28,7 +28,7 @@ The supported surfaces
    * - Cost profile
      - Bounded UTF-8 flat key=value entries, applied in argument order.
    * - Git comparison
-     - git-analysis-v1 JSON, terminal and HTML reports in source builds with the ``git`` feature, with evolution-v1 history of churn and rework; local retrieval with the ``semantic`` feature.
+     - git-analysis-v1 JSON, terminal and HTML reports in the standard build, with evolution-v1 history of churn and rework; local retrieval with the ``semantic`` feature.
    * - Development assets
      - Rust SVG generator, custom Typst cover, Guidedog publication, and actual-report screenshots.
 
@@ -59,7 +59,8 @@ Useful invocations
    ccm --quality --html -o review.html .
    ccm --quality --technical --html -o detail.html .
 
-A source build with the optional features compares stored Git trees and can suggest related code.
+The RC.2 binaries include Git comparison and local inference.
+We install the weights once and request retrieval explicitly with ``--semantic``.
 The words ``diff`` and ``model`` name commands, so we scan directories with these names using ``ccm -- diff`` and ``ccm -- model``.
 
 .. code-block:: sh

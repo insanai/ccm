@@ -8,7 +8,8 @@ We do not need an entire private repository to investigate a counting defect.
 Build and check
 ----------------
 
-The default executable has no external crate dependencies.
+The default executable includes Gitoxide and Candle.
+We can omit both with ``cargo build -p ccm --no-default-features``.
 Rust 1.100 is the minimum supported version; release builds use the toolchain named in ``.github/workflows/release.yml``.
 
 .. code-block:: sh

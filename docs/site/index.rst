@@ -22,7 +22,7 @@ CCM
 
       .. container:: actions
 
-         `Get CCM 1.0.0-rc.1 <https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1>`_
+         `Get CCM 1.0.0-rc.2 <https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.2>`_
          `Read the book <mount://book/index.html>`_
          `Download the PDF <mount://pdf/ccm-book-en.pdf>`_
 
@@ -179,10 +179,10 @@ The source definitions, raw measurements, and reproducible method are in the boo
 Build it. Try a real tree.
 --------------------------
 
-`Download a native executable <https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.1>`_ or build from source.
+`Download a native executable <https://github.com/insanai/ccm/releases/tag/v1.0.0-rc.2>`_ or build from source.
 The release candidate includes six platform archives, checksums, source provenance, and the PDF book.
 
-On macOS and Linux we can also install RC.1 through the `CCM Homebrew tap <https://github.com/insanai/homebrew-ccm>`_.
+On macOS and Linux we can also install RC.2 through the `CCM Homebrew tap <https://github.com/insanai/homebrew-ccm>`_.
 
 .. code-block:: sh
 
@@ -204,22 +204,24 @@ For a source build:
 
 The installed executable measures locally and does not execute source or contact an agent service.
 
-A source build with ``--features git,semantic`` adds ``ccm diff``, which compares stored Git revisions without a checkout, and optional retrieval of related tests with a locally installed encoder.
-The release archives leave both features off.
+Every RC.2 archive includes native Git comparisons and the local inference engine.
+We can compare stored revisions immediately.
+Only explicit installation downloads the verified model files, about 1.52 GB.
+After installation, ``--semantic`` ranks related code and tests offline.
 
 .. code-block:: sh
 
-   cargo build --release --locked --features git,semantic
-   target/release/ccm diff main...HEAD --history 100
-   target/release/ccm model install embeddinggemma-2
-   target/release/ccm diff main...HEAD --semantic --test-path tests --json
+   ccm diff --staged
+   ccm diff main...HEAD --history 100
+   ccm model install embeddinggemma-2
+   ccm diff main...HEAD --semantic --test-path tests --json
 
 Which test did the diff leave out?
-In a small example we changed a parser from counting UTF-8 bytes to counting Unicode scalar values.
-CCM ranked ``tests/limits.rs`` first among seven test files and showed where the two paths had changed together.
-The existing test used only ASCII, so both implementations passed it.
-A reviewer can now ask which limit we mean and add a non-ASCII case.
-The similarity score helps us find the test while the declared model still determines which checks are required.
+We used CCM to review ``91e3b45``, a fix to CCM's own handling of large file additions.
+The top semantic match was an unchanged CLI test for a 1,100-line replacement.
+The test and the edit engine had never changed together in the preceding 50 commits.
+The test explains why replacements still need a work limit even when whole additions can bypass the search.
+`Reproduce the review <https://github.com/insanai/ccm#which-test-did-the-diff-leave-out>`_.
 
 Every build accepts ``--quality``, which finds duplicated code and lexical risk signals and ranks files for review.
 In a Git comparison, ``--evolution N`` adds churn, rework and renames that were later reversed, and the ranking fuses them with the other analyses.
@@ -228,7 +230,7 @@ The fused score has proven properties: the order of analyses does not matter, an
 .. code-block:: sh
 
    ccm --quality --html -o review.html .
-   target/release/ccm diff main...HEAD --evolution 500 --quality --html -o change.html
+   ccm diff main...HEAD --evolution 500 --quality --html -o change.html
 
 We can add an explicit task model when we need a change and acceptance report.
 The estimates remain resource scenarios with stated assumptions, and the full source inventory remains available without them.
