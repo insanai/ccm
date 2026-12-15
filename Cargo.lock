@@ -225,6 +225,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ccm-clones"
+version = "1.0.0-beta.3"
+dependencies = [
+ "ccm-core",
+]
+
+[[package]]
 name = "ccm-core"
 version = "1.0.0-beta.3"
 

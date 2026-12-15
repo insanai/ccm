@@ -16,6 +16,7 @@ homepage = "https://insanai.github.io/ccm/"
 ccm-git = { path = "crates/ccm-git" }
 ccm-digest = { path = "crates/ccm-digest" }
 ccm-ai = { path = "crates/ccm-ai" }
+ccm-clones = { path = "crates/ccm-clones" }
 ccm-embed = { path = "crates/ccm-embed" }
 ccm-semantic = { path = "crates/ccm-semantic" }
 ccm-candle = { path = "crates/ccm-candle" }
