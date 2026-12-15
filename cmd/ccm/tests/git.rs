@@ -185,3 +185,19 @@ fn staged_conflict_and_edit_limit() {
     assert!(!merge.status.success());
     assert_eq!(r.diff(&["--staged"]).status.code(), Some(1));
 }
+
+#[cfg(unix)]
+#[test]
+fn byte_names_keep_their_extension_and_cannot_alias_literal_tags() {
+    use std::os::unix::ffi::OsStrExt;
+    let r = Repo::new("sha1");
+    let path = std::ffi::OsStr::from_bytes(b"\xff.rs");
+    fs::write(r.0.join(path), "let x = 1;").unwrap();
+    fs::write(r.0.join("@ccm-hex-ff2e7273.rs"), "let y = 2;").unwrap();
+    r.git(&["add", "."]);
+    let out = r.diff(&["--staged"]);
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains(r#""path":{"hex":"ff2e7273"},"kind":"text""#));
+    assert!(text.contains(r#""path":"@ccm-hex-ff2e7273.rs","kind":"text""#));
+}

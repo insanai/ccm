@@ -2,10 +2,12 @@ use super::*;
 use text::{json as quote, terminal as escape};
 
 pub(super) fn path(name: &str) -> String {
-    if let Some(bytes) = name.strip_prefix("@hex:") {
-        format!(r#"{{"hex":"{bytes}"}}"#)
+    let raw = ccm_git::raw_path(name);
+    if let Ok(path) = std::str::from_utf8(&raw) {
+        quote(path)
     } else {
-        quote(name)
+        let bytes = raw.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        format!(r#"{{"hex":"{bytes}"}}"#)
     }
 }
 

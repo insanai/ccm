@@ -90,15 +90,66 @@ impl Comparison {
     }
 }
 
-/// Encodes invalid UTF-8 without aliasing an ordinary filename.
-pub(crate) fn name(bytes: &[u8]) -> String {
-    match std::str::from_utf8(bytes) {
-        Ok(path) if !path.starts_with("@hex:") => path.into(),
-        _ => format!(
-            "@hex:{}",
-            bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
-        ),
+const TAG: &str = "@ccm-hex-";
+
+/// Preserve hierarchy and ASCII extensions when an entry name needs a byte escape.
+fn name(bytes: &[u8]) -> String {
+    if let Ok(path) = std::str::from_utf8(bytes)
+        && !path.contains(TAG)
+    {
+        return path.into();
     }
+    let mut path = String::new();
+    for part in bytes.split(|&b| b == b'/') {
+        if !path.is_empty() {
+            path.push('/');
+        }
+        if let Ok(s) = std::str::from_utf8(part)
+            && !s.starts_with(TAG)
+        {
+            path.push_str(s);
+            continue;
+        }
+        use std::fmt::Write;
+        path.push_str(TAG);
+        for b in part {
+            let _ = write!(path, "{b:02x}");
+        }
+        if let Some(i) = part.iter().rposition(|&b| b == b'.')
+            && part[i + 1..].iter().all(u8::is_ascii_alphanumeric)
+        {
+            path.extend(part[i..].iter().copied().map(char::from));
+        }
+    }
+    path
+}
+
+/// Restores the original Git bytes of an escaped repository name.
+pub fn raw_path(path: &str) -> std::borrow::Cow<'_, [u8]> {
+    if !path.contains(TAG) {
+        return path.as_bytes().into();
+    }
+    let mut bytes = Vec::new();
+    for part in path.split('/') {
+        if !bytes.is_empty() {
+            bytes.push(b'/');
+        }
+        if let Some(encoded) = part.strip_prefix(TAG) {
+            let hex = encoded.split('.').next().unwrap_or_default();
+            for pair in hex.as_bytes().chunks(2) {
+                let Some(byte) = std::str::from_utf8(pair)
+                    .ok()
+                    .and_then(|s| u8::from_str_radix(s, 16).ok())
+                else {
+                    return path.as_bytes().into();
+                };
+                bytes.push(byte);
+            }
+        } else {
+            bytes.extend_from_slice(part.as_bytes());
+        }
+    }
+    bytes.into()
 }
 
 fn snapshot(
@@ -175,6 +226,10 @@ fn details(
 ) -> Result<Vec<Delta>, Error> {
     let selected: BTreeSet<_> = changes.iter().map(|c| &c.name).collect();
     let paths: BTreeSet<_> = left.entries.keys().chain(right.entries.keys()).collect();
+    let mut paths: Vec<_> = paths.into_iter().collect();
+    if paths.iter().any(|p| p.contains(TAG)) {
+        paths.sort_by_cached_key(|p| raw_path(p).into_owned());
+    }
     let mut removed: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for &path in paths.iter().rev() {
         if !right.entries.contains_key(path) && left.entries[path].0 != 0o160000 {
