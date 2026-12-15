@@ -352,13 +352,13 @@ fn git_sequence(s: &mut String) {
     }
     for (i, (a, b, label, reply)) in [
         (0, 1, "Resolve and compare", false),
-        (1, 0, "Baseline and chunks", true),
+        (1, 0, "Baseline and edits", true),
+        (0, 1, "Read history if asked", false),
+        (1, 0, "Pair counts", true),
         (0, 2, "Look up exact inputs in the selected space", false),
         (2, 3, "Encode misses only", false),
         (3, 2, "Return vectors", true),
         (2, 0, "Validate, rank and return suggestions", true),
-        (0, 1, "Read history if asked", false),
-        (1, 0, "Pair counts", true),
     ]
     .into_iter()
     .enumerate()
