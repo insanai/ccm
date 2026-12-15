@@ -29,7 +29,9 @@ Native archives
 ----------------
 
 ``release.yml`` builds Linux x86-64 and ARM64 with musl, Windows x86-64 with a static MSVC runtime, macOS Intel and Apple Silicon with deployment target 12.0, and FreeBSD x86-64 in a FreeBSD 15.1 VM.
-The Rust toolchain is pinned to 1.100.0 for the five rustup targets; FreeBSD uses its native Rust package and records that compiler version.
+All six targets use Rust 1.100.0.
+On FreeBSD we install the native compiler, Cargo and standard library after verifying the digests in ``.github/freebsd-rust.sha256`` against the downloaded archives.
+We refresh these digests from the official Rust distribution manifest when changing the toolchain.
 Each native job runs the test suite and executes the release binary against the book's checkout example before archiving it.
 
 .. code-block:: sh

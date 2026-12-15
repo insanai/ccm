@@ -35,10 +35,10 @@ jobs:
             runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
           - package: macos-arm64
-            runner: macos-15
+            runner: macos-26
             target: aarch64-apple-darwin
           - package: macos-amd64
-            runner: macos-15-intel
+            runner: macos-26-intel
             target: x86_64-apple-darwin
           - package: windows-amd64
             runner: windows-2025
@@ -104,10 +104,21 @@ jobs:
           mem: 4096
           cpu: 4
           envs: RELEASE_TAG
-          prepare: pkg install -y rust git
+          prepare: pkg install -y bash git
           run: |
             set -eu
+            # The quarterly FreeBSD package can lag the workspace minimum.
             export PATH="/usr/local/bin:$PATH"
+            tools=$(mktemp -d)
+            while read -r digest asset; do
+              archive="$tools/${asset##*/}"
+              fetch -q -o "$archive" "https://static.rust-lang.org/dist/$asset"
+              test "$(sha256 -q "$archive")" = "$digest"
+              tar -xf "$archive" -C "$tools"
+              "${archive%.tar.xz}/install.sh" --prefix="$tools/rust" --disable-ldconfig </dev/null
+            done < .github/freebsd-rust.sha256
+            export PATH="$tools/rust/bin:$PATH"
+            rustc --version | grep '^rustc 1\.100\.0 '
             git config --global --add safe.directory "$PWD"
             if [ -n "${RELEASE_TAG:-}" ]; then export CCM_RELEASE_TAG="$RELEASE_TAG"; fi
             cargo test --release --workspace --locked

@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        os: [ubuntu-24.04, windows-2025, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -63,12 +63,22 @@ jobs:
           usesh: true
           mem: 4096
           cpu: 4
-          prepare: pkg install -y rust git
+          prepare: pkg install -y bash git
           run: |
             set -eu
+            # The quarterly FreeBSD package can lag the workspace minimum.
             export PATH="/usr/local/bin:$PATH"
+            tools=$(mktemp -d)
+            while read -r digest asset; do
+              archive="$tools/${asset##*/}"
+              fetch -q -o "$archive" "https://static.rust-lang.org/dist/$asset"
+              test "$(sha256 -q "$archive")" = "$digest"
+              tar -xf "$archive" -C "$tools"
+              "${archive%.tar.xz}/install.sh" --prefix="$tools/rust" --disable-ldconfig </dev/null
+            done < .github/freebsd-rust.sha256
+            export PATH="$tools/rust/bin:$PATH"
+            rustc --version | grep '^rustc 1\.100\.0 '
             git config --global --add safe.directory "$PWD"
-            rustc --version
             cargo build --workspace --locked
             cargo test --workspace --locked
             cargo run --quiet -p xtask -- check --soft-width
