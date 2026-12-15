@@ -112,35 +112,65 @@ impl Rules {
             }
             let mut bytes = Vec::new();
             read_source(&path, 256 * 1024, &mut bytes)?;
-            budget.bytes += bytes.len();
-            if budget.bytes > 4 * 1024 * 1024 {
-                return Err(limit("Ignore files exceed 4 MiB"));
-            }
-            let text = std::str::from_utf8(&bytes).map_err(|_| {
-                Error::new(
-                    "ignore-encoding",
-                    format!("{} is not UTF-8", path.display()),
-                    "Save ignore files as UTF-8.",
-                )
-            })?;
-            for line in text.lines() {
-                if let Some(rule) = parse_rule(line)? {
-                    local.push(rule);
-                    budget.records += 1;
-                    if budget.records > 10_000 {
-                        return Err(limit("Ignore rules exceed 10,000"));
-                    }
+            Self::append(&mut local, &path, &bytes, budget)?;
+        }
+        Ok(Self::extend(directory, parent, local))
+    }
+
+    fn append(
+        local: &mut Vec<Rule>,
+        path: &Path,
+        bytes: &[u8],
+        budget: &mut IgnoreBudget,
+    ) -> Result<(), Error> {
+        if bytes.len() > 256 * 1024 {
+            return Err(limit("Ignore file exceeds 256 KiB"));
+        }
+        budget.bytes += bytes.len();
+        if budget.bytes > 4 * 1024 * 1024 {
+            return Err(limit("Ignore files exceed 4 MiB"));
+        }
+        let text = std::str::from_utf8(bytes).map_err(|_| {
+            Error::new(
+                "ignore-encoding",
+                format!("{} is not UTF-8", path.display()),
+                "Save ignore files as UTF-8.",
+            )
+        })?;
+        for line in text.lines() {
+            if let Some(rule) = parse_rule(line)? {
+                local.push(rule);
+                budget.records += 1;
+                if budget.records > 10_000 {
+                    return Err(limit("Ignore rules exceed 10,000"));
                 }
             }
         }
+        Ok(())
+    }
+
+    pub(super) fn from_bytes(
+        directory: &Path,
+        parent: Arc<Self>,
+        budget: &mut IgnoreBudget,
+        files: &[(PathBuf, Vec<u8>)],
+    ) -> Result<Arc<Self>, Error> {
+        let mut local = Vec::new();
+        for (path, bytes) in files {
+            Self::append(&mut local, path, bytes, budget)?;
+        }
+        Ok(Self::extend(directory, parent, local))
+    }
+
+    fn extend(directory: &Path, parent: Arc<Self>, local: Vec<Rule>) -> Arc<Self> {
         if local.is_empty() {
-            Ok(parent)
+            parent
         } else {
-            Ok(Arc::new(Self {
-                base: directory.to_path_buf(),
+            Arc::new(Self {
+                base: directory.into(),
                 parent: Some(parent),
                 local,
-            }))
+            })
         }
     }
 

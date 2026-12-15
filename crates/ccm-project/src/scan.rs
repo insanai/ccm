@@ -50,7 +50,14 @@ pub(super) fn scan(paths: &[PathBuf], options: &Options) -> Result<Report, Error
         (selection, results)
     });
     let results = results?;
-    let mut report = selection?;
+    let report = selection?;
+    Ok(finish(report, results))
+}
+
+pub(super) fn finish(
+    mut report: Report,
+    results: impl IntoIterator<Item = WorkerReport>,
+) -> Report {
     for result in results {
         report.complete &= result.complete;
         report.files.extend(result.files);
@@ -68,16 +75,26 @@ pub(super) fn scan(paths: &[PathBuf], options: &Options) -> Result<Report, Error
     for file in &report.files {
         report.totals.add(file.counts);
     }
-    Ok(report)
+    report
 }
 
-struct WorkerReport {
+#[derive(Default)]
+pub(super) struct WorkerReport {
     files: Vec<FileReport>,
     notices: Vec<Notice>,
     complete: bool,
     skipped_binary: usize,
     skipped_generated: usize,
     skipped_oversized: usize,
+}
+
+impl WorkerReport {
+    pub(super) fn new() -> Self {
+        Self {
+            complete: true,
+            ..Self::default()
+        }
+    }
 }
 
 /// The size and modification time of a file as read.
@@ -96,14 +113,7 @@ fn worker(
     receiver: Arc<Mutex<mpsc::Receiver<Vec<SelectedFile>>>>,
     read_bytes: &AtomicU64,
 ) -> Result<WorkerReport, Error> {
-    let mut report = WorkerReport {
-        files: Vec::new(),
-        notices: Vec::new(),
-        complete: true,
-        skipped_binary: 0,
-        skipped_generated: 0,
-        skipped_oversized: 0,
-    };
+    let mut report = WorkerReport::new();
     let mut buffer = Vec::new();
     loop {
         let received = receiver.lock().map_err(|_| worker_error())?.recv();
@@ -146,6 +156,16 @@ fn scan_file(
             return Ok(());
         }
     };
+    count(file, report, buffer, options, stamp)
+}
+
+pub(super) fn count(
+    file: SelectedFile,
+    report: &mut WorkerReport,
+    buffer: &[u8],
+    options: &Options,
+    stamp: Stamp,
+) -> Result<(), Error> {
     let generated = is_generated(buffer);
     if generated && options.skip_generated {
         if is_binary(buffer) {

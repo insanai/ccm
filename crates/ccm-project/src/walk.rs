@@ -27,6 +27,9 @@ struct Entry {
     governed: bool,
 }
 
+mod tree;
+pub use tree::measure_tree;
+
 struct Walker<'a> {
     options: &'a Options,
     report: Report,
@@ -43,19 +46,7 @@ pub(super) fn select(
     options: &Options,
     mut consume: impl FnMut(SelectedFile) -> Result<(), Error>,
 ) -> Result<Report, Error> {
-    let mut walker = Walker {
-        options,
-        report: Report {
-            complete: true,
-            ..Report::default()
-        },
-        selected: 0,
-        deduplicate: paths.len() > 1,
-        seen: BTreeSet::new(),
-        visited: 0,
-        budget: IgnoreBudget::for_files(options.max_files),
-        excludes: normalize_excludes(&options.exclude),
-    };
+    let mut walker = Walker::new(options, paths.len() > 1);
     for root in paths {
         let metadata = std::fs::symlink_metadata(root).map_err(|e| io_error(root, e))?;
         if metadata.file_type().is_symlink() {
@@ -156,11 +147,24 @@ impl Walker<'_> {
         if self.deduplicate && !self.seen.insert(entry.path.clone()) {
             return Ok(None);
         }
-        let extension = entry
-            .path
-            .extension()
-            .and_then(|s| s.to_str())
-            .unwrap_or("");
+        let Some(language) = self.policy(&entry.path, read_header)? else {
+            return Ok(None);
+        };
+        let name = entry_name(&entry)?;
+
+        Ok(Some(SelectedFile {
+            name,
+            path: entry.path,
+            language,
+        }))
+    }
+
+    fn policy(
+        &mut self,
+        path: &Path,
+        header: impl Fn(&Path) -> Result<Vec<u8>, Error>,
+    ) -> Result<Option<Language>, Error> {
+        let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("");
         if self
             .options
             .exclude_extensions
@@ -176,7 +180,7 @@ impl Walker<'_> {
             self.report.ignored_entries += 1;
             return Ok(None);
         }
-        let language = self.language(&entry.path, extension)?;
+        let language = self.language(path, extension, header)?;
         if language.is_none() && binary_extension(extension) {
             self.report.skipped_binary += 1;
             return Ok(None);
@@ -193,19 +197,19 @@ impl Walker<'_> {
         if self.selected >= self.options.max_files {
             return Err(limit("Selected file budget exceeded"));
         }
-        let name = entry_name(&entry)?;
         self.selected += 1;
-        Ok(Some(SelectedFile {
-            name,
-            path: entry.path,
-            language,
-        }))
+        Ok(Some(language))
     }
 
     /// Chooses a lexical policy: an explicit `--count-as` mapping first, then the registry.
     /// Ambiguous extensions (such as `.ccm`) and extensionless files are decided by their
     /// first `HEADER_BYTES`; any other file is not opened here.
-    fn language(&self, path: &Path, extension: &str) -> Result<Option<Language>, Error> {
+    fn language(
+        &self,
+        path: &Path,
+        extension: &str,
+        header: impl Fn(&Path) -> Result<Vec<u8>, Error>,
+    ) -> Result<Option<Language>, Error> {
         if let Some((_, language)) = self
             .options
             .count_as
@@ -215,11 +219,11 @@ impl Walker<'_> {
             return Ok(Some(*language));
         }
         if Language::needs_header(path) {
-            return Ok(Language::from_path_and_header(path, &read_header(path)?));
+            return Ok(Language::from_path_and_header(path, &header(path)?));
         }
         let language = Language::from_path(path);
         if language.is_none() && path.extension().is_none() {
-            return Ok(Language::from_shebang(&read_header(path)?));
+            return Ok(Language::from_shebang(&header(path)?));
         }
         Ok(language)
     }
@@ -314,4 +318,21 @@ fn binary_extension(extension: &str) -> bool {
     ]
     .iter()
     .any(|ext| ext.eq_ignore_ascii_case(extension))
+}
+impl<'a> Walker<'a> {
+    fn new(options: &'a Options, deduplicate: bool) -> Self {
+        Self {
+            options,
+            report: Report {
+                complete: true,
+                ..Report::default()
+            },
+            selected: 0,
+            deduplicate,
+            seen: BTreeSet::new(),
+            visited: 0,
+            budget: IgnoreBudget::for_files(options.max_files),
+            excludes: normalize_excludes(&options.exclude),
+        }
+    }
 }

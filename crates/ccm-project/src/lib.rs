@@ -3,6 +3,7 @@ mod glob;
 mod ignore;
 mod scan;
 mod walk;
+pub use walk::measure_tree;
 
 use ccm_core::{Counts, Error};
 use ccm_scan::Language;
@@ -72,7 +73,7 @@ impl Default for Options {
 pub struct FileReport {
     /// Root-relative name, or filename when the root is a file.
     pub name: String,
-    /// Canonical filesystem path used for later comparison.
+    /// Canonical filesystem path for mutable files. Empty for immutable objects.
     pub path: PathBuf,
     /// Applied lexical policy.
     pub language: Language,
@@ -194,23 +195,39 @@ pub fn compare_reports(
             "Resolve coverage notices or explicitly exclude those files before comparing.",
         ));
     }
+    let mut left = Vec::new();
+    let mut right = Vec::new();
+    compare_selected(before, after, |file, current| {
+        let old_stamp = read_file(&file.path, options.max_file_bytes, &mut left)?;
+        let new_stamp = read_file(&current.path, options.max_file_bytes, &mut right)?;
+        if old_stamp != file.stamp || new_stamp != current.stamp {
+            return Err(Error::new(
+                "source-changed",
+                "A snapshot changed after counting",
+                "Compare immutable checkouts or pause writers and retry.",
+            ));
+        }
+        Ok(left != right)
+    })
+}
+
+/// Compares selected names and asks the adapter about matching files.
+/// Fails if the adapter cannot compare a pair.
+pub fn compare_selected(
+    before: &Report,
+    after: &Report,
+    mut differs: impl FnMut(&FileReport, &FileReport) -> Result<bool, Error>,
+) -> Result<Vec<FileChange>, Error> {
+    if !before.complete || !after.complete {
+        return Err(limit("Incomplete snapshot"));
+    }
     let old: BTreeMap<_, _> = before.files.iter().map(|f| (&f.name, f)).collect();
     let new: BTreeMap<_, _> = after.files.iter().map(|f| (&f.name, f)).collect();
     let mut changes = Vec::new();
-    let mut left = Vec::new();
-    let mut right = Vec::new();
+
     for (name, file) in &old {
         if let Some(current) = new.get(name) {
-            let old_stamp = read_file(&file.path, options.max_file_bytes, &mut left)?;
-            let new_stamp = read_file(&current.path, options.max_file_bytes, &mut right)?;
-            if old_stamp != file.stamp || new_stamp != current.stamp {
-                return Err(Error::new(
-                    "source-changed",
-                    "A snapshot changed after counting",
-                    "Compare immutable checkouts or pause writers and retry.",
-                ));
-            }
-            if left != right {
+            if differs(file, current)? {
                 changes.push(change(name, "modified", Some(file), Some(current)));
             }
         } else {
