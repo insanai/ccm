@@ -239,14 +239,14 @@ fn error(value: impl std::fmt::Display) -> String {
     value.to_string()
 }
 
-/// Rebuild the figures, check the formal model and render the discussion catalog.
+/// Rebuild the figures, check the formal models and render the discussion catalog.
 pub(super) fn cmd13() -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let catalog = root.join("docs/cmd");
     let lean = crate::toolchain::require_in(
         &catalog,
         "lean",
-        "checking CMD 0013 proofs",
+        "checking the CMD proofs",
         "Install Lean 4.19.0 and put lean on PATH.",
     )
     .or_else(|error| {
@@ -265,11 +265,14 @@ pub(super) fn cmd13() -> Result<(), String> {
             .current_dir(&root)
             .args(["run", "--quiet", "-p", "ccm-art", "--", "cmd13"]),
     )?;
-    execute(
-        Command::new(lean)
-            .current_dir(&catalog)
-            .args(["-DwarningAsError=true", "proofs/GitAnalysis.lean"]),
-    )?;
+    // CMD 0013 proves the Git model and CMD 0014 the evidence fusion.
+    for proof in ["proofs/GitAnalysis.lean", "proofs/Evidence.lean"] {
+        execute(
+            Command::new(&lean)
+                .current_dir(&catalog)
+                .args(["-DwarningAsError=true", proof]),
+        )?;
+    }
     for action in ["check", "build"] {
         execute(
             Command::new("guidedog")
