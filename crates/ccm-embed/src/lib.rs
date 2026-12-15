@@ -170,14 +170,17 @@ fn download(file: &Asset, path: &Path) -> Result<(), Error> {
             "=https",
             "--connect-timeout",
             "30",
-            "--max-time",
-            "3600",
+            // Abort a stalled transfer instead of capping the total time of a slow link.
+            "--speed-limit",
+            "1024",
+            "--speed-time",
+            "120",
             &url,
         ])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
-        .map_err(problem)?;
+        .map_err(|e| problem(format!("Could not run curl: {e}")))?;
     let pipe = child
         .stdout
         .take()
@@ -186,8 +189,18 @@ fn download(file: &Asset, path: &Path) -> Result<(), Error> {
     if !matches!(copied, Ok(n) if n == file.1) {
         let _ = child.kill();
     }
+    // curl -sS writes only a short error line, so reading it after the body cannot block.
+    let mut reason = String::new();
+    if let Some(stderr) = child.stderr.take() {
+        let _ = stderr.take(4096).read_to_string(&mut reason);
+    }
     if !child.wait().map_err(problem)?.success() || copied.map_err(problem)? != file.1 {
-        return Err(problem(format!("Incomplete download of {}", file.0)));
+        let reason = reason.trim();
+        return Err(problem(if reason.is_empty() {
+            format!("Incomplete download of {}", file.0)
+        } else {
+            format!("Incomplete download of {}: {reason}", file.0)
+        }));
     }
     dest.sync_all().map_err(problem)
 }
