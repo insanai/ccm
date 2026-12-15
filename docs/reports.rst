@@ -27,7 +27,8 @@ Formats and files
 ------------------
 
 ``--html`` creates a responsive standalone report with dark-mode and print styles.
-It escapes imported text and uses no scripts, remote assets, or source snippets.
+The page embeds its own scripts and styles and needs no remote assets.
+We use ``--technical`` for detailed tables and the file explorer.
 ``--html -o report.html`` protects an existing file by default.
 ``--force`` explicitly replaces a report through a temporary file and rename.
 The output byte budget is 256 MiB by default, adjustable through ``--max-report-bytes``.
@@ -35,13 +36,18 @@ A JSON report takes about 240 bytes per file, so the default holds about a milli
 Exceeding it returns an error before a report is written.
 Output files inside a future scan are ordinary input unless excluded.
 
-``--json`` emits one ccm.report.v3 object.
+Directory scans with ``--json`` emit one ccm.report.v3 object.
 It includes the count policy, selection settings, all retained file details, file purposes, generated flags, skip counters, changes, finite-model results, and economic assumptions.
 Absent semantic coordinates are null.
 Exact case and observation cardinalities remain integers; distinction bits and scenario money are floating-point approximations.
 Consumers that need exact 64-bit policy arithmetic must preserve integer precision.
 There are no terminal controls or progress messages in JSON stdout.
-Errors go to stderr and do not produce a partial report object.
+Errors that prevent the baseline go to stderr.
+A Git comparison uses ``git-analysis-v1`` with a ``ccm.report.v3`` object in ``baseline``.
+The envelope records the compared objects, selection policy, diff, history, evolution, retrieval, quality and review ranking.
+Optional failures preserve the baseline and carry a diagnostic in the affected section.
+We check each requested section for complete coverage before treating an empty list as evidence.
+Git and quality reports support terminal, JSON and HTML output.
 
 ``--format=csv`` emits RFC-style quoted file rows with CRLF endings.
 Formula-leading path cells receive a leading apostrophe for spreadsheet safety; JSON preserves exact paths.
@@ -62,6 +68,8 @@ NDJSON is a record layout; this implementation still retains the measured invent
      - A report was produced with at least one lexical coverage failure.
    * - 3
      - The explicit fail-on-pending mode found open active checks or inconsistent modeled observations.
+   * - 4
+     - A requested analysis or edit script is incomplete or unavailable. Status 2 or 3 takes precedence.
 
 Budget scenarios
 -----------------

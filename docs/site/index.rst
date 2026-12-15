@@ -28,7 +28,7 @@ CCM
 
       .. rst-class:: hero-note
 
-      Rust. No external runtime crates. Terminal, HTML, and JSON.
+      Rust. Local analysis. Terminal, HTML, and JSON.
 
       Linux, Windows, macOS, and FreeBSD. `Source on GitHub <https://github.com/insanai/ccm>`_.
 
@@ -214,6 +214,13 @@ The release archives leave both features off.
    target/release/ccm diff main...HEAD --history 100
    target/release/ccm model install embeddinggemma-2
    target/release/ccm diff main...HEAD --semantic --test-path tests --json
+
+Which test did the diff leave out?
+In a small example we changed a parser from counting UTF-8 bytes to counting Unicode scalar values.
+CCM ranked ``tests/limits.rs`` first among seven test files and showed where the two paths had changed together.
+The existing test used only ASCII, so both implementations passed it.
+A reviewer can now ask which limit we mean and add a non-ASCII case.
+The similarity score helps us find the test while the declared model still determines which checks are required.
 
 Every build accepts ``--quality``, which finds duplicated code and lexical risk signals and ranks files for review.
 In a Git comparison, ``--evolution N`` adds churn, rework and renames that were later reversed, and the ranking fuses them with the other analyses.

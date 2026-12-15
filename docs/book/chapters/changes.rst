@@ -44,16 +44,39 @@ A source build with the ``git`` feature compares two stored trees without a chec
    ccm diff main...HEAD
 
 The three-dot form compares the unique merge base with the right revision.
-We read blobs as the repository stores them and apply the same selection as a directory scan, so the embedded baseline equals the comparison of two clean checkouts.
+We apply the directory selection rules to stored blobs.
+Directory comparisons agree when the selection inputs and file bytes agree.
+A checkout filter or end-of-line conversion can change the bytes on disk.
 We never run a filter, hook or other program that Git configuration names, and we never fetch a missing object.
 The report adds minimal line edits for each changed text file, with lexical classes for the edited lines.
-We bound the edit distance to 1,024 per file; beyond it we keep the line totals, mark the edits unavailable and return status 4.
+For two nonempty sides we bound the edit distance to 1,024 per file.
+A whole addition or removal needs no search.
+If a comparison exceeds its work or line budget we keep the line totals, mark the edits unavailable and return status 4 unless pending checks require status 3.
 
 ``--history N`` counts how often each changed path changed together with other paths in the last :math:`N` first-parent commits.
 ``--semantic`` asks a locally installed encoder for related code and tests.
 Both are suggestions for a reviewer.
 Neither adds a dependency edge or discharges a check, so the closure and the estimate below stay the same.
 CMD 0013 states the contract and its proofs.
+
+Finding a test outside the diff
+-------------------------------
+
+Consider the one-line change from ``input.len()`` to ``input.chars().count()`` in a Rust parser.
+We staged this change in a small repository with seven test files and two commits.
+
+.. code-block:: sh
+
+   ccm diff --staged --history 100 --semantic --test-path tests --json
+
+The encoder ranked ``tests/limits.rs`` first with a score of 0.795.
+The history section reported one shared commit, the initial addition of the parser and that test.
+That observation alone tells us little.
+Opening the suggested test showed that it checked only ``"abc"``.
+Both implementations return three for this string.
+For ``"é"`` the old implementation returns two UTF-8 bytes and the new one counts one Unicode scalar value.
+The reviewer can now ask which unit the interface promises and add a test for it.
+The report locates the example and leaves that decision to us.
 
 Where to look first
 -------------------

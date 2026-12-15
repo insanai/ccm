@@ -8,6 +8,17 @@ ccm . --quality --html -o review.html
 ccm . --compare ../before --quality --technical --html -o detail.html
 ```
 
+### Which test did the diff leave out?
+
+A parser changes from counting bytes to counting Unicode scalar values.
+The diff shows one edited line.
+In a seven-test example, CCM ranked the unchanged `tests/limits.rs` first and reported that it had changed alongside the parser once.
+The existing test used `"abc"`, which passes either way.
+A reviewer can now try `"é"` and decide which unit the limit should enforce.
+
+That is the practical benefit of [CMD 0013](https://github.com/insanai/ccm/blob/v1.0.0-rc.1/README.md#which-test-did-the-diff-leave-out).
+The optional Git and semantic features bring together the exact edit, its history and related code while keeping required checks independent of model predictions.
+
 ### Available in every archive
 
 - **Review priorities.** See the strongest contributing signals for each ranked file, including exact clones and suspicious code patterns.

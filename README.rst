@@ -37,6 +37,43 @@ Every run produces the same underlying analysis at the level of detail we need: 
 CCM is written in Rust and the default executable has **no external crate dependencies**.
 It runs entirely on the local machine, never executes the code it scans, and never sends source code or telemetry to an external service.
 
+Which test did the diff leave out?
+-----------------------------------
+
+Suppose we change how a parser measures a string.
+
+.. code-block:: diff
+
+   -pub fn length(input: &str) -> usize { input.len() }
+   +pub fn length(input: &str) -> usize { input.chars().count() }
+
+The staged diff contains one changed line in ``parser.rs``.
+Which test should we open first?
+With the optional Git and semantic features built and the encoder installed, we can ask CCM.
+
+.. code-block:: sh
+
+   ccm diff --staged --history 100 --semantic --test-path tests --json
+
+In a small demonstration repository we ran this command against seven test files.
+
+* **Follow the change.** Gitoxide read the staged bytes directly from the index.
+  CCM compared them with HEAD and classified the edit in the context of the complete file.
+* **Look beyond the diff.** The local encoder ranked ``tests/limits.rs`` first, with a similarity of 0.795.
+  The report points to the matching byte ranges on both sides.
+* **Check the history.** The two files appeared together in one of the two commits available.
+  That is one observation, and we can inspect it before drawing a conclusion.
+
+The test checked that ``"abc"`` has length three.
+Both implementations pass.
+A better next test uses ``"é"``, which occupies two UTF-8 bytes and contains one Unicode scalar value.
+Do we mean to enforce a byte limit or count scalar values?
+
+CCM found the test.
+We supplied the boundary case and still need to decide the rule.
+The score measures similarity, and the suggestion leaves the declared checks and budget unchanged.
+`CMD 0013 <docs/cmd/records/0013-git-and-semantic-analysis.rst>`_ explains the design, measurements and limits.
+
 Features
 --------
 
@@ -45,6 +82,10 @@ Features
 * **Broad language coverage:** 67 built-in lexical scanners and a catalog of 658 language names, file formats, and aliases, covering the language names and extensions used by ``cloc``, ``scc``, and SLOC tools.
 * **Accurate handling of mixed files:** Explicit counting rules for UI components, documentation markup, fenced code blocks in Markdown, strings, nested comments, and embedded languages such as scripts and styles inside HTML.
 * **Predictable file selection:** Respects scoped ignore files (such as ``.gitignore``), filters out generated files, supports file-extension overrides, and enforces explicit limits on memory, file size, and worker threads.
+* **Review priorities.** Exact clones and lexical risk signals identify places worth reading first.
+* **Native Git comparisons.** Optional Gitoxide support compares staged changes, two revisions or a branch against its merge base.
+* **Local test discovery.** Optional Candle inference ranks up to five related files per changed source, with a separate, verified EmbeddingGemma 2 installation.
+* **Code evolution.** First-parent history reveals churn, restored lines and reversed identifier renames.
 * **Change impact analysis:** Exact byte-level file comparisons between two snapshots, paired with an optional dependency model that traces paths from modified files to affected downstream components.
 * **Verification and test reuse:** Tracks which checks are invalidated by a change, which previous test or review results still hold, and when combining two changes triggers shared or additional integration checks.
 * **Transparent 2026 cost modeling:** Separates AI implementation tokens, hosted sandbox sessions, human review hours, and remaining verification work using an editable 2026 research profile.
@@ -166,6 +207,7 @@ Git comparisons and local retrieval
 We enable native Gitoxide comparisons at build time with the ``git`` feature.
 The optional ``semantic`` feature adds CPU inference through Candle.
 Release archives leave both features off.
+From the CCM source directory we can build and try the following commands.
 
 .. code-block:: sh
 
@@ -181,6 +223,11 @@ The three-dot form requires one merge base.
 Only explicit model installation uses curl and downloads about 1.52 GB into the user data directory.
 Analysis runs offline.
 We can repeat ``--test-path`` to restrict candidates, choose ``--dimension 256`` or ``768``, try ``--asymmetric`` queries or disable the vector cache with ``--no-cache``.
+
+In a separate Linux trial with 13 query chunks and 81 document chunks, the first run took 40.10 seconds and the repeat took 0.99 seconds.
+The second run reused all 94 vectors.
+On that small sample retrieval tied lexical search and co-change history on recall at five.
+We need more labelled changes to measure the benefit across projects.
 
 The terminal, JSON and HTML reports keep suggestions separate from verification and cost.
 Status 4 signals partial or failed optional analysis, including unavailable edits.
@@ -254,6 +301,8 @@ The workspace separates pure calculation from file-system scanning and CLI forma
 
 * ``crates/ccm-core`` contains the pure mathematical kernel for metrics, change impact, verification rules, and cost modeling, and does not read files from disk.
 * ``crates/ccm-scan`` and ``crates/ccm-project`` provide language counting rules, file selection, ignore handling, and bounded parallel scanning.
+* ``ccm-git`` reads stored Git objects and history, while ``ccm-clones``, ``ccm-signals`` and ``ccm-evidence`` produce the review ranking.
+* ``ccm-ai`` defines the provider interface used by ``ccm-semantic``, with model storage in ``ccm-embed`` and local inference in ``ccm-candle``.
 * ``cmd/ccm`` implements the command-line executable and report output formats.
 * ``tools/`` contains internal Rust programs for release packaging, benchmarks, artwork generation, and repository checks.
 
