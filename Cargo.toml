@@ -17,6 +17,7 @@ ccm-git = { path = "crates/ccm-git" }
 ccm-digest = { path = "crates/ccm-digest" }
 ccm-ai = { path = "crates/ccm-ai" }
 ccm-clones = { path = "crates/ccm-clones" }
+ccm-signals = { path = "crates/ccm-signals" }
 ccm-embed = { path = "crates/ccm-embed" }
 ccm-semantic = { path = "crates/ccm-semantic" }
 ccm-candle = { path = "crates/ccm-candle" }
