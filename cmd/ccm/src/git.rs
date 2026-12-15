@@ -160,14 +160,16 @@ fn sections(
     json: bool,
     found: &mut Found,
 ) -> bool {
-    render::details(out, c, json);
+    // The HTML page shows hunk counts and the strongest co-changes, not every range.
+    let html = args.format == Format::Html;
+    render::details(out, c, json, html);
     let mut partial = c.details.iter().any(|d| d.kind == "edit-limit");
     if json {
         out.push_str(",\"history\":");
     }
     partial |= section(out, json, options.history.is_some(), |out| {
         let h = ccm_git::history(c, options.history.unwrap_or_default())?;
-        render::history(out, &h, json);
+        render::history(out, &h, json, html.then_some(HTML_PAIRS));
         let partial = h.problem.is_some();
         found.history = Some(h);
         Ok(partial)
@@ -207,6 +209,9 @@ fn sections(
     });
     partial
 }
+
+/// Co-change pairs embedded in an HTML page.
+const HTML_PAIRS: usize = 1000;
 
 /// Embedding similarity at or above which two code regions count as near-duplicates.
 const NEAR_DUPLICATE: f64 = 0.85;

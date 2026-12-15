@@ -11,7 +11,9 @@ pub(super) fn path(name: &str) -> String {
     }
 }
 
-pub(super) fn details(out: &mut Buffer, c: &Comparison, json: bool) {
+/// Writes the comparison details. `compact` omits edit and hunk ranges, which the HTML page
+/// does not show, and keeps their count.
+pub(super) fn details(out: &mut Buffer, c: &Comparison, json: bool, compact: bool) {
     let left = quote(&c.left.identity);
     let right = quote(&c.right.identity);
     let commit = |s: &ccm_git::Snapshot| {
@@ -64,7 +66,7 @@ pub(super) fn details(out: &mut Buffer, c: &Comparison, json: bool) {
                 concat!(
                     r#"{{"path":{},"kind":"{}","modes":["{:06o}","{:06o}"],"#,
                     r#""renamed_from":{},"lines":{:?},"lfs":{},"hunks":{:?},"#,
-                    r#""code_comment_blank":{:?},"edits":["#
+                    r#""hunk_count":{},"code_comment_blank":{:?},"edits":["#
                 ),
                 path(&d.name),
                 d.kind,
@@ -73,7 +75,8 @@ pub(super) fn details(out: &mut Buffer, c: &Comparison, json: bool) {
                 d.from.as_deref().map_or("null".into(), path),
                 d.lines,
                 d.lfs,
-                d.hunks,
+                if compact { &[][..] } else { &d.hunks[..] },
+                d.hunks.len(),
                 d.classes
             );
         } else {
@@ -92,7 +95,9 @@ pub(super) fn details(out: &mut Buffer, c: &Comparison, json: bool) {
                 d.lines[1]
             );
         }
-        ranges(out, d, json);
+        if !compact {
+            ranges(out, d, json);
+        }
         if json {
             out.push_str("]}");
         }
@@ -102,7 +107,8 @@ pub(super) fn details(out: &mut Buffer, c: &Comparison, json: bool) {
     }
 }
 
-pub(super) fn history(out: &mut Buffer, h: &ccm_git::History, json: bool) {
+/// Writes co-change history. With `limit`, only the pairs seen together most often.
+pub(super) fn history(out: &mut Buffer, h: &ccm_git::History, json: bool, limit: Option<usize>) {
     let status = if h.problem.is_some() {
         "partial"
     } else {
@@ -113,13 +119,15 @@ pub(super) fn history(out: &mut Buffer, h: &ccm_git::History, json: bool) {
             out,
             concat!(
                 r#"{{"status":"{}","code":{},"population":"tracked-first-parent","#,
-                r#""window":{{"commits":{},"merges":{},"over_bound":{}}},"pairs":["#
+                r#""window":{{"commits":{},"merges":{},"over_bound":{}}},"#,
+                r#""pairs_total":{},"pairs":["#
             ),
             status,
             h.problem.map_or("null".into(), quote),
             h.commits,
             h.merges,
-            h.over_bound
+            h.over_bound,
+            h.pairs.len()
         );
     } else {
         let _ = writeln!(
@@ -130,7 +138,12 @@ pub(super) fn history(out: &mut Buffer, h: &ccm_git::History, json: bool) {
             h.problem.unwrap_or("")
         );
     }
-    for (i, ((a, b), joint)) in h.pairs.iter().enumerate() {
+    let mut pairs: Vec<_> = h.pairs.iter().collect();
+    if let Some(limit) = limit {
+        pairs.sort_by(|x, y| y.1.cmp(x.1).then(x.0.cmp(y.0)));
+        pairs.truncate(limit);
+    }
+    for (i, ((a, b), joint)) in pairs.into_iter().enumerate() {
         if out.failed() {
             break;
         }

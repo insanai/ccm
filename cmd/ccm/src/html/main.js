@@ -58,7 +58,7 @@ function boot() {
     sections.push(["signals", "Signals", data.quality.signals.length, renderSignals]);
   }
   if (g && ran(g.history)) {
-    sections.push(["history", "History", g.history.pairs.length, renderHistory]);
+    sections.push(["history", "History", g.history.pairs_total, renderHistory]);
   }
   if (g && ran(g.retrieval)) {
     sections.push(["semantic", "Semantic", g.retrieval.matches.length, renderRetrieval]);

@@ -340,7 +340,7 @@ function renderGitChanges(model, view) {
     metric("Renames", num(files.filter((f) => f.renamed_from).length), "identical content")));
   const rows = files.map((f) => ({ path: gitPath(f.path), kind: f.kind, from: f.renamed_from,
     plus: f.code_comment_blank[1][0], minus: f.code_comment_blank[0][0],
-    hunks: f.hunks.length, lines: f.lines }));
+    hunks: f.hunk_count, lines: f.lines }));
   const table = dataTable({ label: "Changed paths", rows: limitRows(model, rows),
     sort: "plus", pageSize: model.detailed ? 50 : 0, empty: "No stored path changed.",
     columns: [
@@ -367,9 +367,12 @@ function shortId(id) {
 function renderHistory(model, view) {
   const hist = model.data.git.history;
   const section = h("section", { id: "history" });
+  const shown = hist.pairs.length < hist.pairs_total ? " The page keeps the "
+    + num(hist.pairs.length) + " strongest of " + num(hist.pairs_total)
+    + " pairs; the JSON report lists all." : "";
   section.appendChild(sectionHead("Co-change history", "Files that changed together with a "
     + "changed file in " + num(hist.window.commits) + " earlier first-parent commits. "
-    + "History suggests; it never adds a dependency or a required check."));
+    + "History suggests; it never adds a dependency or a required check." + shown));
   const rows = hist.pairs.map((p) => ({ source: gitPath(p.source), target: gitPath(p.target),
     joint: p.joint, share: p.joint / Math.max(1, p.source_commits) }));
   const table = dataTable({ label: "Co-changed files", rows: limitRows(model, rows),
