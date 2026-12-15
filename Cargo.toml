@@ -13,6 +13,7 @@ repository = "https://github.com/insanai/ccm"
 homepage = "https://insanai.github.io/ccm/"
 
 [workspace.dependencies]
+ccm-digest = { path = "crates/ccm-digest" }
 ccm-core = { path = "crates/ccm-core" }
 ccm-scan = { path = "crates/ccm-scan" }
 ccm-project = { path = "crates/ccm-project" }

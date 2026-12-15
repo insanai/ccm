@@ -20,6 +20,10 @@ name = "ccm-core"
 version = "1.0.0-beta.3"
 
 [[package]]
+name = "ccm-digest"
+version = "1.0.0-beta.3"
+
+[[package]]
 name = "ccm-project"
 version = "1.0.0-beta.3"
 dependencies = [
@@ -37,3 +41,6 @@ dependencies = [
 [[package]]
 name = "xtask"
 version = "1.0.0-beta.3"
+dependencies = [
+ "ccm-digest",
+]

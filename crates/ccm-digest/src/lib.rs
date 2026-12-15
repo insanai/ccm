@@ -1,4 +1,4 @@
-//! SHA-256 (FIPS 180-4) for benchmark input manifests.
+//! SHA-256 (FIPS 180-4) for benchmark manifests, Git snapshots and verified model assets.
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
@@ -14,22 +14,50 @@ const K: [u32; 64] = [
 ];
 
 /// Returns the SHA-256 digest of `data` as 64 lowercase hexadecimal digits.
-pub(super) fn hex_digest(data: &[u8]) -> String {
-    let mut state: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
-    ];
-    let bits = (data.len() as u64).wrapping_mul(8);
-    let mut tail = data[data.len() / 64 * 64..].to_vec();
+pub fn hex_digest(data: &[u8]) -> String {
+    let mut state = INITIAL;
+    let (blocks, rest) = data.as_chunks::<64>();
+    for block in blocks {
+        compress(&mut state, block);
+    }
+    finish(state, data.len() as u64, rest)
+}
+
+const INITIAL: [u32; 8] = [
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+];
+
+/// Computes SHA-256 from a stream without retaining its contents. Propagates read failures.
+pub fn digest_reader(mut reader: impl std::io::Read) -> std::io::Result<String> {
+    let mut buffer = [0u8; 16384];
+    let mut count = 0u64;
+    let mut pending = 0;
+    let mut state = INITIAL;
+    loop {
+        let n = reader.read(&mut buffer[pending..])?;
+        if n == 0 {
+            return Ok(finish(state, count, &buffer[..pending]));
+        }
+        count = count.wrapping_add(n as u64);
+        let end = pending + n;
+        let (blocks, rest) = buffer[..end].as_chunks::<64>();
+        for block in blocks {
+            compress(&mut state, block);
+        }
+        pending = rest.len();
+        buffer.copy_within(end - pending..end, 0);
+    }
+}
+
+fn finish(mut state: [u32; 8], len: u64, last: &[u8]) -> String {
+    let bits = len.wrapping_mul(8);
+    let mut tail = last.to_vec();
     tail.push(0x80);
     while tail.len() % 64 != 56 {
         tail.push(0);
     }
     tail.extend_from_slice(&bits.to_be_bytes());
-    for block in data[..data.len() / 64 * 64]
-        .chunks_exact(64)
-        .chain(tail.chunks_exact(64))
-    {
+    for block in tail.as_chunks::<64>().0 {
         compress(&mut state, block);
     }
     state.iter().map(|word| format!("{word:08x}")).collect()
@@ -37,8 +65,8 @@ pub(super) fn hex_digest(data: &[u8]) -> String {
 
 fn compress(state: &mut [u32; 8], block: &[u8]) {
     let mut w = [0u32; 64];
-    for (word, bytes) in w.iter_mut().zip(block.chunks_exact(4)) {
-        *word = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    for (word, bytes) in w.iter_mut().zip(block.as_chunks::<4>().0) {
+        *word = u32::from_be_bytes(*bytes);
     }
     for i in 16..64 {
         let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
@@ -86,5 +114,13 @@ mod tests {
             hex_digest(long),
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
         );
+    }
+}
+
+#[test]
+fn streaming_partial_blocks() {
+    for len in [0, 1, 55, 56, 64, 65, 16385, 32800] {
+        let bytes = vec![11; len];
+        assert_eq!(hex_digest(&bytes), digest_reader(bytes.as_slice()).unwrap());
     }
 }

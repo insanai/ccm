@@ -6,7 +6,7 @@ mod docs;
 mod homebrew;
 mod limits;
 mod serve;
-mod sha256;
+use ccm_digest as sha256;
 mod showcase;
 mod toolchain;
 
