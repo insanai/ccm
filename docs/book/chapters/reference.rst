@@ -16,7 +16,9 @@ The supported surfaces
    * - Surface
      - Contract in this edition
    * - Human reports
-     - Terminal, plain, standalone HTML, verbose detail, and technical detail.
+     - Terminal, plain, verbose detail, and technical detail; standalone HTML as a summary, or detailed with ``--technical``.
+   * - Review insight
+     - ``--quality`` adds exact clones, lexical risk signals and the fused attention ranking: quality-v1 and evidence-v1 members.
    * - Agent and table reports
      - ccm.report.v3 JSON, file CSV, and record-oriented NDJSON.
    * - Language registry
@@ -26,7 +28,7 @@ The supported surfaces
    * - Cost profile
      - Bounded UTF-8 flat key=value entries, applied in argument order.
    * - Git comparison
-     - git-analysis-v1 JSON and terminal reports in source builds with the ``git`` feature; local retrieval with the ``semantic`` feature.
+     - git-analysis-v1 JSON, terminal and HTML reports in source builds with the ``git`` feature, with evolution-v1 history of churn and rework; local retrieval with the ``semantic`` feature.
    * - Development assets
      - Rust SVG generator, custom Typst cover, Guidedog publication, and actual-report screenshots.
 
@@ -48,6 +50,8 @@ Useful invocations
    ccm --format csv --include-ext rs,py .
    ccm --no-generated --exclude vendor .
    ccm --cost-profile examples/ai-costs-2026.conf --verbose .
+   ccm --quality --html -o review.html .
+   ccm --quality --technical --html -o detail.html .
 
 A source build with the optional features compares stored Git trees and can suggest related code.
 The words ``diff`` and ``model`` name commands, so we scan directories with these names using ``ccm -- diff`` and ``ccm -- model``.
@@ -59,6 +63,7 @@ The words ``diff`` and ``model`` name commands, so we scan directories with thes
    ccm diff main...HEAD --history 100
    ccm model install embeddinggemma-2
    ccm diff main...HEAD --semantic --test-path tests
+   ccm diff main...HEAD --evolution 500 --history 500 --quality --html -o change.html
 
 The ``--model`` and ``--changed`` options connect a declared task to explicit seeds.
 A comparison can supply seed paths when names match the model.
@@ -80,7 +85,7 @@ It does not execute those checks.
    * - 3
      - Explicit fail-on-pending mode found an open active check or inconsistent modeled observations.
    * - 4
-     - A Git comparison completed its baseline, but requested history or retrieval, or the edits of a file beyond the edit bound, are partial or unavailable.
+     - The baseline completed, but a requested optional analysis (history, evolution, retrieval or quality), or the edits of a file beyond the edit bound, are partial or unavailable.
 
 Limits and evidence
 --------------------
@@ -118,6 +123,7 @@ CMD 0004 develops competitive counting and evidence-conditioned reports.
 CMD 0005 records the 2026 AI development profile, and CMD 0006 records the broad catalog and compact report.
 CMD 0007 records the Guidedog publication pipeline and shared visual identity.
 CMD 0013 specifies native Git comparisons and optional local retrieval of related code and tests.
+CMD 0014 specifies code evolution, duplication, risk signals and the fusion of every analysis into one review ranking, with Lean proofs of its properties.
 Their source files live under ``docs/cmd/records`` and their web catalog is mounted beside the book.
 The founding research record remains a discussion; implemented follow-up records do not automatically close its empirical gates.
 

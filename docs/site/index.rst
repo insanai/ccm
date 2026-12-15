@@ -212,5 +212,14 @@ The release archives leave both features off.
    cargo build --release --locked --features git,semantic
    target/release/ccm diff main...HEAD --history 100
 
+Every build accepts ``--quality``, which finds duplicated code and lexical risk signals and ranks files for review.
+In a Git comparison, ``--evolution N`` adds churn, rework and renames that were later reversed, and the ranking fuses them with the other analyses.
+The fused score has proven properties: the order of analyses does not matter, an analysis that did not run changes nothing, and more evidence never lowers a file.
+
+.. code-block:: sh
+
+   ccm --quality --html -o review.html .
+   target/release/ccm diff main...HEAD --evolution 500 --quality --html -o change.html
+
 We can add an explicit task model when we need a change and acceptance report.
 The estimates remain resource scenarios with stated assumptions, and the full source inventory remains available without them.

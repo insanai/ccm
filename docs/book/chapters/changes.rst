@@ -55,6 +55,28 @@ Both are suggestions for a reviewer.
 Neither adds a dependency edge or discharges a check, so the closure and the estimate below stay the same.
 CMD 0013 states the contract and its proofs.
 
+Where to look first
+-------------------
+
+A large change raises a practical question: which files deserve a careful reading first?
+``--quality`` reads the program files once more and reports exact clones and lexical risk signals.
+``ccm diff --evolution N`` walks :math:`N` first-parent commits and measures churn, short-lived and restored lines, and renames that were later reversed.
+A coding agent that renames ``count`` to ``total`` and back again appears as a reversal on that file.
+
+.. code-block:: sh
+
+   ccm diff main...HEAD --evolution 500 --history 500 --quality --html -o change.html
+
+The report fuses every analysis that ran into one score per file, a weighted noisy-OR of bounded channel concerns.
+The order of the analyses does not matter, an analysis that did not run changes nothing, and more evidence of any kind never lowers a file.
+The score orders files for review; it is not a probability of a defect, and it adds no dependency edge or required check.
+Risk signals in particular are pointers, not proven vulnerabilities, and a report never repeats a matched secret.
+CMD 0014 states the definitions, the bounds and the Lean proofs.
+
+``--html`` writes a summary with the first rows of each table.
+``--html --technical`` adds every row, the file explorer and the appendix.
+When an optional analysis is slow, such as the first embedding of a large tree, a progress line appears on the terminal after one second.
+
 The model's edge direction
 --------------------------
 
