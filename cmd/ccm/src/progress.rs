@@ -4,6 +4,11 @@
 //! `DELAY`. Ordinary counting finishes well before that, so it never shows a progress line.
 //! The line is redrawn at most ten times a second and erased when the work ends.
 use std::io::{IsTerminal, Write};
+#[cfg(feature = "semantic")]
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::{Duration, Instant};
 
 /// Work shorter than this shows no progress at all.
@@ -59,6 +64,41 @@ impl Drop for Progress {
     }
 }
 
+/// A message for one blocking step, such as loading a model, that reports no progress of
+/// its own. A timer thread draws it after `DELAY`; dropping the handle erases it.
+#[cfg(feature = "semantic")]
+pub(crate) struct Pending {
+    done: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+/// Starts timing a blocking step described by `message`.
+#[cfg(feature = "semantic")]
+pub(crate) fn pending(message: &'static str) -> Pending {
+    let done = Arc::new(AtomicBool::new(false));
+    let thread = Progress::new(message).enabled.then(|| {
+        let done = Arc::clone(&done);
+        std::thread::spawn(move || {
+            let mut line = Progress::new(message);
+            while !done.load(Ordering::Relaxed) {
+                line.update(0, 0, "", "");
+                std::thread::sleep(REDRAW);
+            }
+        })
+    });
+    Pending { done, thread }
+}
+
+#[cfg(feature = "semantic")]
+impl Drop for Pending {
+    fn drop(&mut self) {
+        self.done.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
 /// Formats one line: label, a bar when the total is known, counts, rate and time.
 fn line(label: &str, done: usize, total: usize, unit: &str, detail: &str, t: Duration) -> String {
     let seconds = t.as_secs_f64();
@@ -74,8 +114,10 @@ fn line(label: &str, done: usize, total: usize, unit: &str, detail: &str, t: Dur
             let left = seconds / done as f64 * (total - done) as f64;
             text.push_str(&format!(", about {} left", clock(left)));
         }
-    } else {
+    } else if !unit.is_empty() {
         text.push_str(&format!("{done} {unit}"));
+    } else {
+        text.pop();
     }
     if !detail.is_empty() {
         text.push_str(", ");
@@ -110,5 +152,6 @@ mod tests {
             "Walking 7 commits (0m30s)"
         );
         assert_eq!(clock(3725.0), "1h02m");
+        assert_eq!(line("Loading", 0, 0, "", "", t), "Loading (0m30s)");
     }
 }

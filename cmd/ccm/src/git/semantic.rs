@@ -11,6 +11,8 @@ struct Tally {
     files: Cell<(usize, usize)>,
     chunks: Cell<usize>,
     line: RefCell<Progress>,
+    /// The model preparation message, erased by the first progress update.
+    loading: RefCell<Option<crate::progress::Pending>>,
 }
 
 impl Tally {
@@ -20,6 +22,7 @@ impl Tally {
         self.draw();
     }
     fn draw(&self) {
+        self.loading.borrow_mut().take();
         let (done, total) = self.files.get();
         let detail = format!("{} chunks embedded", self.chunks.get());
         self.line.borrow_mut().update(done, total, "files", &detail);
@@ -58,6 +61,8 @@ pub(super) fn retrieve(
     found: &mut Vec<(String, String, f64)>,
 ) -> Result<bool, Error> {
     let model = opt.model.as_deref().unwrap_or(ccm_embed::MODEL);
+    // The first batch pages in the weights, so the message lasts until real progress.
+    let loading = crate::progress::pending("Preparing the embedding model");
     let mut encoder = ccm_candle::Encoder::open(model)?;
     let dimension = opt.dimension.unwrap_or(768);
     let cache = if opt.uncached {
@@ -92,6 +97,7 @@ pub(super) fn retrieve(
         files: Cell::new((0, c.changes.len() + candidates.len())),
         chunks: Cell::new(0),
         line: RefCell::new(Progress::new("Embedding")),
+        loading: RefCell::new(Some(loading)),
     };
     let mut counting = Counting {
         inner: &mut encoder,
